@@ -1,0 +1,38 @@
+[project]
+name = "gps-plate-reader"
+version = "0.1.0"
+description = "Extract GPS coordinates from photos of survey reference plates"
+readme = "README.md"
+authors = [
+    { name = "Ernst Sikora", email = "16360343+esikora@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.5.5",
+    "opencv-python-headless>=5.1.0.95",
+    "pillow>=13.0.0",
+    "pyproj>=3.8.0",
+]
+
+[project.scripts]
+import-gpx = "gps_plate_reader.gpx_import:main"
+parse-coords = "gps_plate_reader.parse_coords:main"
+extract-plates = "gps_plate_reader.extract:main"
+reparse-plates = "gps_plate_reader.extract:reparse_main"
+download-images = "gps_plate_reader.download:main"
+fetch-geodata = "gps_plate_reader.places:main"
+ground-truth = "gps_plate_reader.truth:main"
+gps-plate-reader = "gps_plate_reader.truth_app:main"
+export-plates = "gps_plate_reader.export:main"
+match-plates = "gps_plate_reader.visual_match:main"
+pixel-quality = "gps_plate_reader.pixel_quality:main"
+
+[build-system]
+requires = ["uv_build>=0.13.4,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

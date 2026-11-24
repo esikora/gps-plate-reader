@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPS Plate Reader</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="/ui/app.css">
+</head>
+<body>
+<header>
+  <h1>GPS plate reader</h1>
+  <div id="views" role="group" aria-label="View">
+    <button type="button" data-view="map" title="all physical plates on a map (m)">Map</button>
+    <button type="button" data-view="details" title="images, readings and ground truth (m)">Details</button>
+  </div>
+  <label>Reviewer <input id="reviewer" placeholder="your name" autocomplete="off"></label>
+  <span class="details-only">
+  <label>Show
+    <select id="filter">
+      <option value="todo">needs review (by priority)</option>
+      <option value="all">all images</option>
+      <option value="mine">reviewed by me</option>
+      <option value="truth">with ground truth</option>
+      <option value="repair1">one-digit repair (cross-check)</option>
+      <option value="repair">any digit repair hint</option>
+      <option value="pixel">low pixel quality (unreadable, impaired)</option>
+      <option value="match-review">visual match to review</option>
+      <option value="match">any visual match</option>
+      <option value="unprocessed">not processed yet</option>
+    </select>
+  </label>
+  <label title="group the list by physical plate (an image with several plates appears under each)"><input type="checkbox" id="group"> by physical plate</label>
+  <label>Image <input id="goto" type="number" min="1" placeholder="id"></label>
+  </span>
+  <button id="regroup" type="button" title="link the readings to physical plates again and update estimates and names (about 5 s; uses the code the server was started with)">Regroup</button>
+  <span id="code-warning" hidden></span>
+  <span id="status" role="status"></span>
+</header>
+
+<main>
+  <nav id="list-pane" aria-label="Images">
+    <div id="list-summary"></div>
+    <div id="tree-tools" hidden>
+      <button type="button" id="collapse-all" title="fold every physical plate: only the plates are listed">− all</button>
+      <button type="button" id="expand-all" title="unfold every physical plate: all their images are listed">+ all</button>
+    </div>
+    <table id="list">
+      <thead><tr><th>id</th><th>src</th><th>prio</th><th>indicators</th><th>GT</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </nav>
+
+  <section id="detail" hidden>
+    <div id="detail-head">
+      <h2 id="title"></h2>
+      <div class="nav-buttons">
+        <button id="prev" title="previous in list (k)">‹ prev</button>
+        <button id="next" title="next in list (j)">next ›</button>
+      </div>
+    </div>
+    <div id="meta"></div>
+
+    <div id="viewer" tabindex="0" aria-label="Image; wheel to zoom, drag to pan, double-click to reset">
+      <svg id="svg" xmlns="http://www.w3.org/2000/svg">
+        <image id="photo"></image>
+        <g id="overlay"></g>
+      </svg>
+      <div id="viewer-help"><span id="mode-help">wheel: zoom · drag: pan · double-click: fit</span> · <label><input type="checkbox" id="show-all" checked> all plates</label> · <button type="button" id="template-draw" title="draw a rectangle around a plate (or what is left of it) to find it in the other photos by its look">+ match template</button></div>
+    </div>
+
+    <div id="split" role="separator" aria-orientation="horizontal" aria-label="photo height" tabindex="0"
+         title="drag to change the photo height (↑/↓ keys; double-click: reset)"></div>
+
+    <div id="readings">
+        <h3 class="fold-head"><button type="button" id="runs-fold" aria-expanded="true" aria-controls="runs-body"
+            title="fold or unfold the model runs and their readings"><span class="twisty">▾</span> Model runs</button>
+          <span id="runs-summary" class="muted"></span></h3>
+        <div id="runs-body">
+          <div id="runs"></div>
+          <div id="plates"></div>
+        </div>
+        <div id="vmatches"></div>
+    </div>
+  </section>
+  <aside id="truth-pane" hidden>
+        <div id="truth-head">
+          <h3>Ground truth</h3>
+          <button id="truth-fold" type="button" aria-expanded="true" title="fold the column to the right (g)">»</button>
+        </div>
+        <table id="truth-rows">
+          <thead><tr><th></th><th>plate</th><th>reviewer</th><th>plate?</th><th>legible</th><th>position</th><th>place</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div id="numbering"></div>
+
+        <form id="truth-form" autocomplete="off">
+          <h4 id="form-title">New row</h4>
+          <input type="hidden" name="truth_id">
+          <fieldset id="truth-fields">       <!-- disabled while a row is only shown -->
+          <div class="grid">
+            <label>Plate no.
+              <input name="plate_no" type="number" min="0" value="1" required>
+              <small>reading order; 0 = photo without plate</small>
+            </label>
+            <label>Looked at
+              <select name="basis"><option value="photo">photo</option><option value="crop">crop (zoomed plate)</option><option value="text">text only</option></select>
+            </label>
+            <fieldset><legend>Plate in photo?</legend>
+              <label><input type="radio" name="has_plate" value="1" checked> yes</label>
+              <label><input type="radio" name="has_plate" value="0"> no</label>
+              <label><input type="radio" name="has_plate" value=""> can't tell</label>
+            </fieldset>
+            <fieldset><legend>Coordinates printed?</legend>
+              <label><input type="radio" name="coordinates_printed" value="1" checked> yes</label>
+              <label><input type="radio" name="coordinates_printed" value="0"> no</label>
+              <label><input type="radio" name="coordinates_printed" value=""> can't tell</label>
+              <label title="not applicable: no plate"><input type="radio" name="coordinates_printed" value="na"> –</label>
+            </fieldset>
+            <fieldset><legend>Coordinates legible?</legend>
+              <label><input type="radio" name="legible" value="yes"> yes</label>
+              <label><input type="radio" name="legible" value="partly"> partly</label>
+              <label><input type="radio" name="legible" value="no"> no</label>
+              <label title="set automatically when nothing is printed"><input type="radio" name="legible" value=""> –</label>
+            </fieldset>
+          </div>
+          <div class="wide">
+            <div class="label-row">
+              <label for="truth-text">Printed text as you read it (coordinates; one value per line is fine)</label>
+              <button type="button" id="copy-text" title="copy the selected model reading into the text field">Copy model text</button>
+            </div>
+            <textarea id="truth-text" name="text" rows="4" spellcheck="false"></textarea>
+          </div>
+          <div id="parsed" class="hint"></div>
+          <label class="wide">Names printed on the plate (town, state, agency; separate with ;)
+            <input name="printed_names">
+          </label>
+          <div id="placecheck" class="hint"></div>
+          <div class="grid">
+            <label>Where the plate is (any source)
+              <input name="place">
+            </label>
+            <label>Physical plate
+              <input name="reference_point" list="rp-list" placeholder="name or city (type to search)"
+                     title="the physical plate (reference point): its name, or a part of its name, city or state that only one plate has">
+              <datalist id="rp-list"></datalist>
+              <small id="rp-hint"></small>
+            </label>
+          </div>
+          <div class="region">
+            <span>True corners: <b id="region-state">none</b></span>
+            <button type="button" id="region-from-detection" title="start from the selected detection; drag the corner handles in the photo">from detection</button>
+            <button type="button" id="region-draw" title="click the four corners in the photo: top left, top right, bottom right, bottom left">click 4 corners</button>
+            <button type="button" id="region-clear">clear</button>
+          </div>
+          <label class="wide">Notes
+            <textarea name="notes" rows="2"></textarea>
+          </label>
+          </fieldset>
+          <div class="buttons">
+            <button type="submit" id="save">Save as new row</button>
+            <button type="button" id="cancel" hidden>Cancel</button>
+            <button type="button" id="reset-form">New row</button>
+            <button type="button" id="delete" class="danger" hidden>Delete row</button>
+          </div>
+        </form>
+      </aside>
+  <section id="empty"><p>Select an image on the left.</p></section>
+</main>
+
+<!-- overview: every physical plate at its estimated position -->
+<div id="map-view" hidden>
+  <nav id="map-list-pane" aria-label="Physical plates">
+    <div id="map-filters">
+      <label class="s-confirmed"><input type="checkbox" value="confirmed" checked> confirmed</label>
+      <label class="s-single"><input type="checkbox" value="single" checked> single</label>
+      <label class="s-conflict"><input type="checkbox" value="conflict" checked> conflict</label>
+      <label class="s-none"><input type="checkbox" value="none" checked> no position</label>
+      <input id="map-search" type="search" placeholder="name, city, state" autocomplete="off">
+      <button type="button" id="map-new-plate" title="a physical plate by hand, e.g. one only recognised by visual matching">+ new physical plate</button>
+    </div>
+    <div id="map-summary" class="muted"></div>
+    <div id="map-export">Export (shown statuses): <a id="export-csv" href="/api/export.csv" download>CSV</a> · <a id="export-gpx" href="/api/export.gpx" download>GPX</a></div>
+    <table id="map-list">
+      <thead><tr><th>plate</th><th>status</th><th title="photos showing the plate (agreeing)">photos</th><th title="images with ground truth">GT</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </nav>
+  <section id="map-main">
+    <div id="map"></div>
+    <div id="map-legend">
+      <span><i class="dot s-confirmed"></i>confirmed</span> <span><i class="dot s-single"></i>single</span>
+      <span><i class="dot s-conflict"></i>conflict</span> <span><i class="dot ring"></i>listed in the cache</span>
+      <span><i class="dot wp"></i>cache waypoint</span> <span><i class="dot reading"></i>readings of the selected plate</span>
+    </div>
+  </section>
+</div>
+
+<!-- a physical plate (reference point), changed by hand -->
+<dialog id="rp-dialog">
+  <form id="rp-form" method="dialog" autocomplete="off">
+    <h3 id="rp-title">Physical plate</h3>
+    <p id="rp-meta" class="muted"></p>
+    <label>Name <small>(unique; a name set here is kept by every regroup)</small>
+      <input name="name" required></label>
+    <label>Official name <small>(as published by the agency)</small>
+      <input name="official_name"></label>
+    <div class="grid">
+      <label>City <input name="city"></label>
+      <label>Status
+        <select name="status"><option value="">–</option><option>active</option><option>damaged</option>
+          <option>removed</option><option>unknown</option></select></label>
+    </div>
+    <label>Operator <small>(agency, e.g. GeoSN)</small> <input name="operator"></label>
+    <fieldset>
+      <legend>Official coordinates <small>(only from an official source)</small></legend>
+      <div class="grid">
+        <label>Latitude (decimal °) <input name="official_lat" inputmode="decimal"></label>
+        <label>Longitude (decimal °) <input name="official_lon" inputmode="decimal"></label>
+      </div>
+      <div class="grid">
+        <label>System <input name="official_system" placeholder="ETRS89"></label>
+        <label>Source <input name="official_source" placeholder="URL or document"></label>
+      </div>
+    </fieldset>
+    <label>Notes <textarea name="notes" rows="3"></textarea></label>
+    <div id="rp-matching"></div>
+    <div class="buttons">
+      <button type="submit" id="rp-save">Save</button>
+      <button type="button" id="rp-cancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="/ui/app.js"></script>
+<script src="/ui/match.js"></script>
+<script src="/ui/map.js"></script>
+</body>
+</html>

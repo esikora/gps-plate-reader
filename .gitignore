@@ -1,0 +1,18 @@
+__pycache__/
+*.py[oc]
+.venv/
+.pytest_cache/
+dist/
+*.egg-info/
+# generated database and downloaded images
+data/*.sqlite*
+data/images/
+data/geo/
+data/*.csv
+data/export/
+# cache export with the geocachers' logs (personal data): stays local
+data/*.gpx
+# sample photos (not our own images): stay local
+samples/
+# model spike results on the sample photos: stay local
+data/spike/
