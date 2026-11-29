@@ -37,6 +37,7 @@
   <button id="regroup" type="button" title="link the readings to physical plates again and update estimates and names (about 5 s; uses the code the server was started with)">Regroup</button>
   <span id="code-warning" hidden></span>
   <span id="status" role="status"></span>
+  <button id="about-open" type="button" title="sources, licenses and credits">About</button>
 </header>
 
 <main>
@@ -231,6 +232,35 @@
       <button type="button" id="rp-cancel">Cancel</button>
     </div>
   </form>
+</dialog>
+<!-- sources, licenses and credits -->
+<dialog id="about-dialog">
+  <h3>About GPS plate reader</h3>
+  <p>Reads the coordinates printed on survey reference plates from geocachers' photos, checks
+    them and collects them per physical plate. Runs locally; MIT License.
+    <a href="https://github.com/esikora/gps-plate-reader" target="_blank" rel="noopener">Source code</a></p>
+  <h4>Data shown on this page</h4>
+  <ul>
+    <li>Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>
+      (ODbL); tiles by the OpenStreetMap Foundation.</li>
+    <li>German state outlines (place check): &copy; GeoBasis-DE /
+      <a href="https://www.bkg.bund.de" target="_blank" rel="noopener">BKG</a> (2023), NUTS250,
+      <a href="https://www.govdata.de/dl-de/by-2-0" target="_blank" rel="noopener">dl-de/by-2-0</a>;
+      simplified by <a href="https://www.geoboundaries.org" target="_blank" rel="noopener">geoBoundaries</a>.</li>
+    <li>Place names (place check): <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a>
+      (cities1000), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</li>
+    <li>Photos and logs: the finders of
+      <a href="https://coord.info/GCBJ5Y4" target="_blank" rel="noopener">GCBJ5Y4</a> on geocaching.com.
+      For your own use only; please don't publish them.</li>
+  </ul>
+  <h4>Software and model</h4>
+  <ul>
+    <li>Plate reading: <a href="https://huggingface.co/Qwen" target="_blank" rel="noopener">Qwen3.5</a>
+      by the Qwen team, Alibaba Cloud (Apache 2.0), in <a href="https://ollama.com" target="_blank" rel="noopener">Ollama</a> (MIT).</li>
+    <li>Map: <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a> (BSD-2-Clause).</li>
+    <li>Python: NumPy (BSD-3-Clause), OpenCV (Apache 2.0), Pillow (MIT-CMU), pyproj (MIT) with PROJ (MIT).</li>
+  </ul>
+  <div class="buttons"><button type="button" id="about-close">Close</button></div>
 </dialog>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>

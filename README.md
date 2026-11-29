@@ -157,6 +157,7 @@ Two views, switched at the top or with `m`:
 - **"+ match template":** draw a rectangle around a plate and its surroundings, choose the
   plate: all photos are searched for it in the background.
 - Keys: `j` / `k` next / previous photo, `g` fold ground truth, `m` switch view.
+- **About** (top right): sources, licenses and credits.
 
 **Map**
 - Every physical plate at its position, coloured by status (black ring: a station of the
@@ -192,12 +193,12 @@ Details for developers, the design documents and the rules for changes:
   [OpenCV](https://opencv.org) (`opencv-python-headless`, Apache 2.0),
   [Pillow](https://python-pillow.org) (MIT-CMU), [pyproj](https://pyproj4.github.io/pyproj/)
   (MIT) with [PROJ](https://proj.org) (MIT); tests with [pytest](https://pytest.org) (MIT).
-- **Map:** [Leaflet](https://leafletjs.com) (BSD-2-Clause); map data © [OpenStreetMap
-  contributors](https://www.openstreetmap.org/copyright) (ODbL), tiles by the OpenStreetMap
+- **Map:** [Leaflet](https://leafletjs.com) (BSD-2-Clause); map data ©
+  [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL), tiles by the OpenStreetMap
   Foundation under its [tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
 - **Place data** (fetched by `fetch-geodata`, not distributed): German state outlines ©
-  [BKG](https://www.bkg.bund.de) via [geoBoundaries](https://www.geoboundaries.org),
-  [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0); places with 1000+ inhabitants from
+  GeoBasis-DE / [BKG](https://www.bkg.bund.de) (2023), NUTS250, simplified by
+  [geoBoundaries](https://www.geoboundaries.org), [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0); places with 1000+ inhabitants from
   [GeoNames](https://www.geonames.org) (cities1000), CC BY 4.0.
 - **Photos and logs:** the finders of [GCBJ5Y4](https://coord.info/GCBJ5Y4) on
   geocaching.com; the cache listing by its owners. Not distributed.

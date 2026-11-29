@@ -987,6 +987,8 @@ async function editPlate(id) {
 }
 
 $("#rp-cancel").addEventListener("click", () => $("#rp-dialog").close());
+$("#about-open").addEventListener("click", () => $("#about-dialog").showModal());
+$("#about-close").addEventListener("click", () => $("#about-dialog").close());
 $("#rp-form").addEventListener("submit", async (e) => {
   e.preventDefault();                              // stays open on an error
   const f = e.target;
