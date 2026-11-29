@@ -204,4 +204,6 @@ Details for developers, the design documents and the rules for changes:
 
 ## License
 
-Not decided yet. Until a license is added, all rights are reserved.
+[MIT](LICENSE) for the code and documentation of this repository. The model, libraries and
+data listed under [Attributions](#attributions) keep their own licenses; the photos and logs
+of the geocachers are not covered.

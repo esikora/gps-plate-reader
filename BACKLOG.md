@@ -3,9 +3,7 @@
 Open tasks only. Design and findings belong in `docs/`.
 
 ## Now
-- [ ] Cleanup before the first push to GitHub: check the tracked files for geocachers' data
-      (names, log texts, image URLs, readings of their photos in docs and tests)
-      and for third-party content; add a license; delete branch `backup-before-squash`
+- [ ] Delete branch `backup-before-squash` (local only, holds the photos and the GPX export)
 - [ ] Review images 72 (Dresden (2)) and 177 (Berlin (6)): PaddleOCR reads them with a passing
       cross-check equal to a VLM value (docs/model-evaluation.md)
 - [ ] Pixel quality step 2: calibrate the class thresholds (`pixel-quality` output) with more

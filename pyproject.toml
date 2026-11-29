@@ -3,6 +3,8 @@ name = "gps-plate-reader"
 version = "0.1.0"
 description = "Extract GPS coordinates from photos of survey reference plates"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "Ernst Sikora", email = "16360343+esikora@users.noreply.github.com" }
 ]
