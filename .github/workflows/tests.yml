@@ -1,0 +1,31 @@
+# Unit tests without Ollama and without the local data: they check that the code and its
+# (updated) dependencies still work together. The model is never called in the tests.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1"   # weekly, catches breakage from new tool or runner versions
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: "3.12"
+      - name: Install (exactly as locked)
+        run: uv sync --locked
+      - name: Run tests
+        run: uv run pytest -q
