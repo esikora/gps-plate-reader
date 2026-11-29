@@ -7,14 +7,16 @@ parses and checks it, results go to SQLite (`data/plates.sqlite`).
 
 ## Documentation
 - `BACKLOG.md`: open tasks only, one line each, no design or findings
-- `README.md`: commands and "How it works" (overview, principles, sources), linking one
-  design document per topic in `docs/`:
+- `README.md`: user facing (motivation, features, setup, usage, tools, review page,
+  attributions)
+- `README-DEV.md`: developer facing ("How it works": overview, principles, sources; command
+  details, code layout, rules for changes), linking one design document per topic in `docs/`:
   `plate-reading.md`, `parsing.md` (incl. sample-plate ground truth), `physical-plates.md`,
   `database.md`, `ground-truth.md`, `model-evaluation.md`, `ocr-second-reader.md`,
   `ollama-setup.md` (incl. hardware)
 
 Task tracking goes into `BACKLOG.md`; concepts, design and findings into the matching topic
-document in `docs/` (new topic: new file, linked from the README). Keep CLAUDE.md to
+document in `docs/` (new topic: new file, linked from README-DEV). Keep CLAUDE.md to
 context and working rules. Update the documents when the design, schema or findings change.
 
 ## Design rules
@@ -36,7 +38,7 @@ context and working rules. Update the documents when the design, schema or findi
   it; do not restart it. Unload a model with `keep_alive: 0`.
 - `num_gpu` is machine-specific. On this PC Ollama must run CPU-only (`num_gpu` 0, the
   default of the scripts) because its AMD card crashes it; with an NVIDIA card use `-1`.
-- Development rules (parser, prompt, schema changes, code layout): README "Development".
+- Development rules (parser, prompt, schema changes, code layout): README-DEV "Development".
   The database and images are not in git; back up `data/plates.sqlite` before migrations
   or bulk changes (`data/plates.sqlite.bak-*`).
 - PowerShell: `python -c` with quotes breaks; put scripts in the scratchpad. `Set-Content`

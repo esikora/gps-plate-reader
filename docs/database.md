@@ -3,7 +3,7 @@
 One SQLite file, `data/plates.sqlite` (ignored by git). The schema is defined in
 [`src/gps_plate_reader/schema.sql`](../src/gps_plate_reader/schema.sql) and applied by
 `db.connect()`, which also upgrades older files (see [Versions](#schema-versions-and-migrations)).
-How the values are produced: see "How it works" in the [README](../README.md#how-it-works) and the topic documents linked there.
+How the values are produced: see "How it works" in the [README-DEV](../README-DEV.md#how-it-works) and the topic documents linked there.
 
 Conventions: timestamps are ISO-8601 UTC text; booleans are INTEGER 0/1; NULL in a flag means
 "not determined yet"; decimal values from plates are kept as text where nothing may be

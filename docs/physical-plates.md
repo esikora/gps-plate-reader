@@ -1,6 +1,6 @@
 # Physical plates: linking photos and cross-validating readings
 
-Many photos show the same physical plate, and some plates are not stations of the listing. This document describes how photos are linked to physical plates and how their readings confirm or outvote each other (`sightings.py`, internally called *sighting groups*). Overview: [README](../README.md#how-it-works); tables and columns: [database.md](database.md).
+Many photos show the same physical plate, and some plates are not stations of the listing. This document describes how photos are linked to physical plates and how their readings confirm or outvote each other (`sightings.py`, internally called *sighting groups*). Overview: [README-DEV](../README-DEV.md#how-it-works); tables and columns: [database.md](database.md).
 
 Each `plate` row is one **sighting**: one plate in one photo, read by one model run. Many
 photos show the same physical plate, and loggers also photograph plates that are not

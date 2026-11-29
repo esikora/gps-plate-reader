@@ -1,6 +1,6 @@
 # Plate reading
 
-How a photo becomes a transcription of its plate (`vlm.py`, `extract.py`). Overview: [README](../README.md#how-it-works); what happens with the text: [parsing.md](parsing.md).
+How a photo becomes a transcription of its plate (`vlm.py`, `extract.py`). Overview: [README-DEV](../README-DEV.md#how-it-works); what happens with the text: [parsing.md](parsing.md).
 
 Earlier prompt versions (p1, p2) asked for detection, transcription and a field structure in
 one answer. p2 read every digit of both sample plates correctly, but grouped the fields so

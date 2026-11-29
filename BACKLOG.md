@@ -41,7 +41,7 @@ Open tasks only. Design and findings belong in `docs/`.
 - [ ] Use station waypoints and coordinates in log texts for plausibility
 - [ ] LLM interpreter fallback for texts the parser cannot handle (only if needed)
 - [ ] MGRS in the parser
-- [ ] Author CONTRIBUTING.md (from README "Development") once others contribute or the repo goes public
+- [ ] Author CONTRIBUTING.md (are contributions welcome, how; from README-DEV "Development")
 - [ ] `num_gpu` default per machine (config or environment variable) instead of hard-coded 0
 - [ ] After the RTX 3060: re-run timings, re-check the model choice
 - [ ] GPU runs remotely on Google Colab (GPU quota from Google AI Pro); the official Colab MCP

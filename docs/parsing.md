@@ -1,6 +1,6 @@
 # Parsing and per-plate checks
 
-How a transcription becomes checked coordinates (`parse_coords.py`, `extract.py`). Overview: [README](../README.md#how-it-works); combining several photos: [physical-plates.md](physical-plates.md).
+How a transcription becomes checked coordinates (`parse_coords.py`, `extract.py`). Overview: [README-DEV](../README-DEV.md#how-it-works); combining several photos: [physical-plates.md](physical-plates.md).
 
 `parse_plate_text` takes the transcription in any layout:
 

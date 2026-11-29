@@ -3,7 +3,7 @@
 Which vision language model to use for reading the plates, and whether a second model is
 worth running when the first one fails. All runs on the CPU (i5-6600, 32 GB DDR4-2133,
 Ollama 0.40.16, `num_gpu` 0), temperature 0, thinking off. Setup and model versions:
-[ollama-setup.md](ollama-setup.md); pipeline: [README](../README.md#how-it-works).
+[ollama-setup.md](ollama-setup.md); pipeline: [README-DEV](../README-DEV.md#how-it-works).
 
 Status: November 2026, prompt p4, 7 + 25 test images. Re-check these conclusions after
 the full run or a hardware change (RTX 3060 planned).
