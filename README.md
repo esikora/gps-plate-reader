@@ -133,6 +133,8 @@ one waypoint per plate with a position (green flag: confirmed).
 
 ## The review page
 
+![The map view of the review page: 77 physical plates across Germany, coloured by status, with the list of plates on the left](docs/images/review-map.png)
+
 `uv run gps-plate-reader` starts a small local server (only reachable from this computer)
 and opens the page. Enter your name at the top; it is stored with everything you record.
 Two views, switched at the top or with `m`:
@@ -176,10 +178,14 @@ The exported positions are read from plates in public places.
 
 ## How it works
 
-```text
-GPX export ─import-gpx─> listing, logs, image links, stations ─download-images─> photos
-photo ─extract-plates─> detect plates ─> straighten ─> transcribe ─> parse + check
-readings ─> physical plates (photos grouped, readings cross-checked) ─export-plates─> CSV, GPX
+```mermaid
+flowchart TD
+  gpx[GPX export] -- import-gpx --> db[(listing, logs,<br>image links, stations)]
+  db -- download-images --> photos[photos]
+  photos -- extract-plates --> read[detect, straighten,<br>transcribe each plate]
+  read --> check[parse + check]
+  check --> plates[physical plates:<br>photos grouped,<br>readings cross-checked]
+  plates -- export-plates --> out[CSV, GPX]
 ```
 
 Details for developers, the design documents and the rules for changes:

@@ -8,16 +8,16 @@ documentation (setup, usage, review page): [README.md](README.md). Open tasks:
 
 From a geocacher's photo to a checked coordinate of a survey plate:
 
-```text
-GSAK GPX export ──import-gpx──> cache, logs, image URLs, station waypoints   (SQLite)
-                 ──download-images──> data/images/<GC code>/*.jpg
-                 ──extract-plates──>  per image: task 1 detect ─> task 2 read ─> parse ─> store
-                                                                                    │
-                 ──reparse-plates──>  parse stored texts again ─────────────────────┤
-                                                                                    v
-                                      sighting groups: link plates to physical plates,
-                                      estimate one coordinate per physical plate
-                 ──export-plates──>   data/export/plates.csv, plates.gpx (map: gps-plate-reader)
+```mermaid
+flowchart TD
+  gpx[GSAK GPX export] -- import-gpx --> db[(SQLite: cache, logs,<br>image URLs, station waypoints)]
+  db -- download-images --> img["data/images/&lt;GC code&gt;/*.jpg"]
+  img -- extract-plates --> t1[task 1: detect plates] --> t2[task 2: read each plate] --> parse[parse]
+  parse --> store[(store per image)]
+  store -- "reparse-plates: parse stored texts again" --> parse
+  store --> groups[sighting groups: link plates to physical plates,<br>estimate one coordinate per physical plate]
+  groups -- export-plates --> out[data/export/plates.csv, plates.gpx]
+  groups -. gps-plate-reader .-> map[review page with map]
 ```
 
 | Topic | Document |
