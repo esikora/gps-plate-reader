@@ -145,6 +145,9 @@ Code layout (`src/gps_plate_reader/`):
 | `visual_match.py` | `match-plates`: recognise a physical plate in photos by its look (OpenCV SIFT) |
 | `db.py`, `schema.sql` | schema, migrations |
 
+Project context and working rules for coding agents: [AGENTS.md](AGENTS.md) (`CLAUDE.md`
+imports it for Claude Code).
+
 Experiments live on their own branches and are not merged; their findings go into `docs/`
 on `main` (e.g. `paddleocr-test`: [ocr-second-reader.md](docs/ocr-second-reader.md)).
 

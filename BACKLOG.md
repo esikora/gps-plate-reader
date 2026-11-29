@@ -1,29 +1,18 @@
 # Backlog
 
-Open tasks only. Design and findings belong in `docs/`.
+Open tasks for the code and the docs, one line each. Design and findings belong in `docs/`.
 
 ## Now
-- [ ] Delete branch `backup-before-squash` (local only, holds the photos and the GPX export)
-- [ ] When the GitHub repo goes public (or with GitHub Pro): enable CodeQL (default setup) and
-      branch protection for main (no force pushes, no deletion, no required PRs)
-- [ ] Review images 72 (Dresden (2)) and 177 (Berlin (6)): PaddleOCR reads them with a passing
-      cross-check equal to a VLM value (docs/model-evaluation.md)
 - [ ] Pixel quality step 2: calibrate the class thresholds (`pixel-quality` output) with more
-      ground truth; check the "unknown" plates (no text rows found) and the 7 px plates that
-      were read correctly (images 185, 261)
+      ground truth; check the "unknown" plates (no text rows found) and very small plates
+      that were still read correctly
 - [ ] Pixel quality: find the coordinates' text size (rows of digit-shaped glyphs, or match
       characters per row with the transcribed coordinate lines) instead of all-text `char_px`
 
 ## After the full run
-- [ ] Review the 13 visual-match candidates of the Rostock socket; set Rostock's status to `damaged`
-- [ ] Visual matching for other stations: templates from confirmed photos (with surroundings:
-      plates of one series look identical), to link unreadable photos
 - [ ] Second model for plates whose estimate is still `conflict`/`single` and for set-aside
       single readings (real plates waiting for a second photo)
-- [ ] Manual check of the remaining plates
-- [ ] Human review of suspect and unverified plates (`gps-plate-reader`); aim at 20-30 reviewed
-      photos (high-priority flags first) as test set for prompts and repairs
-- [ ] Copy rule borderline case: weak shared word `referenz` (Mannheim, image 317); check
+- [ ] Copy rule borderline case: a weak shared word (e.g. `referenz`) links two plates; check
       after more ground truth
 - [ ] Names of discovered plates: a state word on the plate can match a village
       ("Mecklenburg" from "Mecklenburg-Vorpommern"); skip place names that are part of a state name
@@ -43,9 +32,6 @@ Open tasks only. Design and findings belong in `docs/`.
 - [ ] MGRS in the parser
 - [ ] Author CONTRIBUTING.md (are contributions welcome, how; from README-DEV "Development")
 - [ ] `num_gpu` default per machine (config or environment variable) instead of hard-coded 0
-- [ ] After the RTX 3060: re-run timings, re-check the model choice
-- [ ] GPU runs remotely on Google Colab (GPU quota from Google AI Pro); the official Colab MCP
-      server would let Claude Code drive the notebook (model download, DB up/down, batches)
 - [ ] Ground truth with several reviewers: `v_ground_truth` groups by plate number only;
       match rows of different reviewers by region first (only if several people review)
 - [ ] Ground truth: rows for false detections ("this object is not a plate", with region,

@@ -17,3 +17,5 @@ samples/
 # model spike results on the sample photos: stay local
 data/spike/
 data/ocr/
+# internal notes and local tasks: stay local
+*.local.md
