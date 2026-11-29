@@ -30,7 +30,6 @@ Open tasks for the code and the docs, one line each. Design and findings belong 
 - [ ] Use station waypoints and coordinates in log texts for plausibility
 - [ ] LLM interpreter fallback for texts the parser cannot handle (only if needed)
 - [ ] MGRS in the parser
-- [ ] Author CONTRIBUTING.md (are contributions welcome, how; from README-DEV "Development")
 - [ ] `num_gpu` default per machine (config or environment variable) instead of hard-coded 0
 - [ ] Ground truth with several reviewers: `v_ground_truth` groups by plate number only;
       match rows of different reviewers by region first (only if several people review)

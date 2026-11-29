@@ -1,0 +1,29 @@
+name: Idea
+description: A plate format, a check or a feature
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Pull requests are welcome only after the change is agreed here. Please don't attach
+        photos, logs or names of other geocachers.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should change?
+      description: What is missing or could be better, and why?
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example
+      description: For a plate format, the text as printed on the plate and the expected coordinate.
+      render: text
+  - type: dropdown
+    id: pr
+    attributes:
+      label: Would you like to implement it yourself?
+      options:
+        - "No"
+        - "Yes, after we agree on the approach"

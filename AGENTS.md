@@ -9,6 +9,8 @@ parses and checks it, results go to SQLite (`data/plates.sqlite`).
 
 ## Documentation
 - `BACKLOG.md`: open tasks for the code and the docs, one line each, no design or findings
+- `CONTRIBUTING.md` (issues welcome, pull requests only after agreement in an issue, no
+  photos or logs of other geocachers), `SECURITY.md` (private reporting through GitHub)
 - `NOTES.local.md` (not in git): internal and local tasks: review of this data (image
   numbers), this PC, GitHub settings. Image numbers and other details of the local data go
   here, not into `BACKLOG.md`

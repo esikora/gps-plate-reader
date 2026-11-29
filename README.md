@@ -1,5 +1,7 @@
 # gps-plate-reader
 
+[![Tests](https://github.com/esikora/gps-plate-reader/actions/workflows/tests.yml/badge.svg)](https://github.com/esikora/gps-plate-reader/actions/workflows/tests.yml)
+
 Reads the coordinates printed on survey reference plates from geocachers' photos, checks
 them, and collects them per plate on a map. Everything runs locally: a vision language
 model in [Ollama](https://ollama.com) reads the text, deterministic Python decides.
@@ -190,6 +192,11 @@ flowchart TD
 
 Details for developers, the design documents and the rules for changes:
 [README-DEV.md](README-DEV.md). Open tasks: [BACKLOG.md](BACKLOG.md).
+
+## Contributing
+
+Bug reports and ideas are welcome as issues; pull requests only after agreement in an issue:
+[CONTRIBUTING.md](CONTRIBUTING.md). Security problems: privately, see [SECURITY.md](SECURITY.md).
 
 ## Attributions
 
