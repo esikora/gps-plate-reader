@@ -16,3 +16,4 @@ data/*.gpx
 samples/
 # model spike results on the sample photos: stay local
 data/spike/
+data/ocr/

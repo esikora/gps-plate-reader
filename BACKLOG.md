@@ -6,8 +6,8 @@ Open tasks only. Design and findings belong in `docs/`.
 - [ ] Cleanup before the first push to GitHub: check the tracked files for geocachers' data
       (names, log texts, image URLs, readings of their photos in docs and tests)
       and for third-party content; add a license; delete branch `backup-before-squash`
-- [ ] PaddleOCR as second reader: run the test plan (docs/ocr-second-reader.md), sets A and D
-      first, then B and C; decide
+- [ ] Review images 72 (Dresden (2)) and 177 (Berlin (6)): PaddleOCR reads them with a passing
+      cross-check equal to a VLM value (docs/model-evaluation.md)
 - [ ] Pixel quality step 2: calibrate the class thresholds (`pixel-quality` output) with more
       ground truth; check the "unknown" plates (no text rows found) and the 7 px plates that
       were read correctly (images 185, 261)

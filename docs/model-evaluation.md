@@ -162,6 +162,42 @@ Observations:
 - Image 222 stays `conflict`. Its current estimate (qwen3.5's UTM) is 60 m off. Only another
   photo or a manual check can settle it.
 
+### PaddleOCR as second reader (Nov 2026)
+
+Test plan and setup: [ocr-second-reader.md](ocr-second-reader.md). PaddleOCR 3.4.1
+(PP-OCRv5 server detection, latin recognition, text-line orientation) read the same crops as
+task 2 (`uv run ocr-plates`, branch `paddleocr-test`). Sets: A = 31 reviewed plates with
+legible coordinates (the reviewed photos are mostly problem cases), B = 125 VLM readings
+`confirmed`, C = 119 VLM readings `conflict`/`single`, D = 10 reviewed plates without
+legible coordinates.
+
+| Set | PaddleOCR | VLM (qwen3.5) |
+|---|---|---|
+| A (31) | 11 correct, 1 misread, 18 missed | 5 correct, 13 partly, 12 misread |
+| A, values read by both (14) | 6 agree, all right; of 8 differing values OCR right 7, VLM right 1 | |
+| B (125) | 47 confirmed, 43 single, 7 conflict, 28 none; of 151 values read by both 140 agree, the 11 differing ones are OCR misreads | all confirmed |
+| C (119) | 99 nothing read; 5 confirmed and equal to a VLM value; 3 pick the UTM side of a VLM conflict; 7 read the VLM's single value again; 4 differ (2 of them 9 km and 100 km off) | 95 single, 24 conflict |
+| D (10) | no coordinate | 4 invented |
+
+- **Agreement is reliable:** none of the 163 values read alike by both (6 in A, 140 in B,
+  17 in C) is wrong; in C all 17 lie on their physical plate's estimate from other photos.
+- **Alone, OCR is not:** 11 misread values in B, 2 far-off ones in C, one misread `single`
+  in A (image 49: `5650162.` for 5659162,5). Like the VLM, a lone reading proves nothing.
+- **It misses most plates.** Causes in set A: garbled characters on engraved, reflective or
+  small text, diagonal text (triangular Ottweiler plate) and ring text (Rostock discs), about
+  11; labels and values in separate columns (Potsdam), 3; `°` read as `*`/`-`, a missing
+  `'`, `E` as `F`, 2. Crops from the reviewed region are not better (10 correct, 5 misread):
+  reading, not detection, is the limit.
+- **Effect on the result:** of the 17 physical plates whose estimate is not `confirmed`, two
+  would become confirmed (Dresden (2), image 72: OCR confirmed; Berlin (6), image 177: OCR
+  confirmed, settles the conflict), three `single` plates get a second reader's agreement
+  (Mecklenburg, Bad Kreuznach, Coburg). Everything else it settles is confirmed already.
+- **Cost:** 18–23 s per crop (median; up to 120 s for large crops), about 5× faster than
+  task 2, but double the planned 10 s. Setup on Windows: oneDNN must be off (Paddle 3.3
+  error), the page-orientation model off (it turned an upright plate by 90°), one text box
+  per line (joining a row's boxes breaks two-column plates). PaddleOCR pins OpenCV 4.10, so it
+  runs in its own environment.
+
 ## Conclusions
 
 ### Which model is recommendable?
@@ -194,6 +230,14 @@ What helps more:
    another photo; a model that disagrees adds nothing.
 3. **A manual check** for what remains. The database lists exactly which values disagree
    (`coordinate.estimate_m`).
+
+### Is PaddleOCR worth adding as second reader?
+
+**Not now.** By the decision rules of the test plan, agreement is reliable and it invents
+nothing, but it settles too little (8 readings, 2 physical plates; target 10–15 readings)
+and takes ~20 s per crop instead of below 10 s. Its readings of images 72 and 177 can be
+used once, in a manual review. Worth a retry only with a better recogniser (a newer
+PP-OCR, a model trained on plates) or if many unconfirmed plates remain after more photos.
 
 Options not tested yet:
 - Counting agreement of two *different* models on the same photo as support (image 69: both

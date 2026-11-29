@@ -1,7 +1,11 @@
 # PaddleOCR as second reader: test plan
 
-Status: planned, not started. Option "Second independent reader" in
-[plate-reading.md](plate-reading.md#options-for-later-not-implemented).
+Status: **done (Nov 2026), not adopted**: agreement with the VLM is reliable and it invents
+nothing, but it settles too few plates and is too slow. Results and decision:
+[model-evaluation.md](model-evaluation.md#paddleocr-as-second-reader-nov-2026). Option
+"Second independent reader" in
+[plate-reading.md](plate-reading.md#options-for-later-not-implemented). The tool
+(`ocr_check.py`, `tools/paddleocr_read.py`) is on branch `paddleocr-test`.
 
 ## Question
 
@@ -35,25 +39,30 @@ whether OCR helps where the VLM struggles or only where it is good anyway.
 - PaddleOCR 3.x (PP-OCRv5 detection + recognition), CPU, latin model (German umlauts,
   `°`, `'`, `"`); text-line orientation on, which also tests the "orientation classifier"
   option. First check that `paddlepaddle` has CPU wheels for Windows and Python 3.12.
-- Optional dependency group `ocr` in `pyproject.toml`, so the normal install stays small.
+- ~~Optional dependency group `ocr`~~: PaddleOCR pins `opencv-contrib-python` 4.10, the
+  project uses `opencv-python-headless` 5.1, and both install `cv2`. So the OCR runs in
+  its own environment (`uv run --script tools/paddleocr_read.py`, inline dependencies);
+  crops and results are exchanged as files.
 - **Crops:** the same as task 2, rebuilt from `plate.polygon` (`vlm.rectify` for the
   perspective crop, `vlm.crop_with_margin` for the box crop, per `plate.crop_method`). No
   VLM call is needed. Variant for set A: crops from the ground-truth `region`, to separate
   detection errors from reading errors.
-- **Text:** the recognised lines in reading order (top to bottom, left to right), one line
-  per line as in `READ_PROMPT`, then `parse_coords.parse_plate_text`. Keep the per-line
-  confidences.
+- **Text:** the recognised text boxes in reading order (top to bottom, left to right), one
+  box per line (joining the boxes of a printed row breaks two-column plates), then
+  `parse_coords.parse_plate_text`. Keep the per-box confidences.
 
 ## Script
 
-`ocr_check.py` with a command `ocr-plates`, a test tool for now:
+`ocr_check.py` with a command `ocr-plates`, a test tool on branch `paddleocr-test` (not in main):
 
-    uv run --group ocr ocr-plates --set truth|confirmed|open|all [--ids ...] --out data/ocr/
+    uv run ocr-plates crops --set truth|confirmed|open|all [--ids ...] --out data/ocr/crops
+    uv run --script tools/paddleocr_read.py data/ocr/crops/manifest.json data/ocr/paddle.json
+    uv run ocr-plates report data/ocr/paddle.json --manifest data/ocr/crops/manifest.json [--details]
 
 - Writes one JSON per run to `data/ocr/` (not in git): settings, version, per plate the
   lines with boxes and confidences, the parsed coordinates, the cross-check and the
   time taken. **No schema change** until the test has decided.
-- A report (`--report`) compares with the VLM reading and the reference, per set:
+- The report compares with the VLM reading and the reference, per set:
   - plate has a valid coordinate (OCR / VLM / both);
   - own cross-check passes (OCR / VLM);
   - distance to the reference position, or "same value as the reference";

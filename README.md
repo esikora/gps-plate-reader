@@ -26,7 +26,7 @@ GSAK GPX export ──import-gpx──> cache, logs, image URLs, station waypoin
 | Database schema, views, queries, migrations | [database.md](docs/database.md) |
 | Ground truth: recording conventions, scoring of model readings | [ground-truth.md](docs/ground-truth.md) |
 | Model choice, fallback models, measured results | [model-evaluation.md](docs/model-evaluation.md) |
-| PaddleOCR as second reader: test plan | [ocr-second-reader.md](docs/ocr-second-reader.md) |
+| PaddleOCR as second reader: test plan, tool (not adopted) | [ocr-second-reader.md](docs/ocr-second-reader.md) |
 | Local model runtime, versions, hardware | [ollama-setup.md](docs/ollama-setup.md) |
 
 Open tasks: [BACKLOG.md](BACKLOG.md).
