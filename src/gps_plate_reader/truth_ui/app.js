@@ -2,6 +2,7 @@
 // Ground-truth review page. Talks to truth_app.py (same origin).
 
 const $ = (sel, root = document) => root.querySelector(sel);
+const PHOTO_FAR_M = 500;                  // as sightings.PHOTO_FAR_M: a reading farther from the photo's GPS is suspect
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const fmt = (x, d = 6) => (x == null ? "" : Number(x).toFixed(d));
 const SVG = "http://www.w3.org/2000/svg";
@@ -236,9 +237,13 @@ function renderHead() {
   const log = im.log_text ? `<details><summary>log text</summary><pre>${esc(im.log_text)}</pre></details>` : "";
   const original = im.source === "local" ? `/api/images/${im.image_id}/file` : im.url;
   const by = [im.folder, [im.author, im.log_date, im.log_type].filter(Boolean).join(" ")].filter(Boolean);
+  const pp = im.photo_position;
+  const gps = pp ? `<div class="photo-gps">Photo GPS: <a href="https://www.openstreetmap.org/?mlat=${pp.lat}&mlon=${pp.lon}#map=18/${pp.lat}/${pp.lon}" target="_blank" rel="noopener">${fmt(pp.lat)} ${fmt(pp.lon)}</a>${
+    pp.accuracy_m != null ? ` ±${Math.round(pp.accuracy_m)} m` : ""}${pp.taken_at ? ` · taken ${esc(pp.taken_at.replace("T", " "))}` : ""}${
+    pp.plates.map((p) => ` · <b>${km(p.distance_m)}</b> from ${esc(p.name)}${p.est_status === "confirmed" ? "" : ` (${esc(p.est_status)})`}`).join("")}</div>` : "";
   $("#meta").innerHTML = `${by.map(esc).join(" · ")} ·
     ${esc(im.file_name)} ${im.width ? `· ${im.width}×${im.height}` : ""} ·
-    <a href="${esc(original)}" target="_blank" rel="noopener">original</a>
+    <a href="${esc(original)}" target="_blank" rel="noopener">original</a>${gps}
     ${state.detail.duplicates.length ? `<div class="dup">Same file as image ${state.detail.duplicates.join(", ")}: their model runs are listed too, and ground truth recorded here applies to all of them.</div>` : ""}${log}`;
 }
 
@@ -290,6 +295,7 @@ function renderPlates() {
         <td>${c.valid ? `${fmt(c.lat)} ${fmt(c.lon)}` : esc(c.parse_error || "invalid")}</td>
         <td class="p-${c.place_check || ""}">${esc(c.place_note || "")}</td>
         <td>${c.estimate_m != null ? Math.round(c.estimate_m) + " m" : ""}</td>
+        ${c.photo_m != null ? `<td class="${c.photo_m > PHOTO_FAR_M ? "invalid" : ""}" title="distance to the GPS position of the photo">photo ${km(c.photo_m)}</td>` : ""}
       </tr>`).join("");
     return `<div class="plate ${p.plate_id === state.plate ? "selected" : ""}" data-plate="${p.plate_id}">
       <div class="plate-head">

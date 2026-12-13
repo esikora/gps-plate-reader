@@ -27,8 +27,6 @@ Open tasks for the code and the docs, one line each. Design and findings belong 
 - [ ] Ground truth: "obstructed" flag for painted-over plates (before any stroke detector)
 
 ## Later
-- [ ] Own photos: use their EXIF GPS position for plausibility (like the place names) and in the
-      review page; most phone photos carry one
 - [ ] Own photos logged later: the uploaded copy comes back by `import-gpx` as a log image
       (different file); link or fold it with the local original (e.g. by EXIF time, plate)
 - [ ] Use station waypoints and coordinates in log texts for plausibility

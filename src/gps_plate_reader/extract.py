@@ -24,6 +24,7 @@ from importlib.metadata import version as pkg_version
 from pathlib import Path
 
 from .db import DEFAULT_DB, connect
+from .exif import update_positions as update_photo_positions
 from .parse_coords import PlateResult, parse_plate_text
 from .photos import folder_of
 from .pixel_quality import update_plates as update_pixel_quality
@@ -195,6 +196,9 @@ def reparse(conn: sqlite3.Connection, algo_version: str | None = None) -> list[t
     update_pixel_quality(conn, progress=print)
     for truth_id, old, new in update_truth_positions(conn):   # links by truth use them
         print(f"ground-truth row {truth_id}: position {old} -> {new}")
+    looked, found = update_photo_positions(conn)               # photos without one yet
+    if found:
+        print(f"photo positions (EXIF GPS): {found} new of {looked} photos looked at")
     update_groups(conn)
     return changed
 

@@ -28,12 +28,13 @@ from importlib import resources
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import export, places, visual_match
+from . import exif, export, places, visual_match
 from .db import DEFAULT_DB, connect
 from .parse_coords import parse_plate_text
 from .photos import folder_of
 from .places import distance_m
-from .sightings import ESTIMATE_HINT, generated_name, update_groups, warm_caches
+from .sightings import (ESTIMATE_HINT, PHOTO_FAR_M, generated_name, photo_limit_m, update_groups,
+                        warm_caches)
 from .truth import (add_truth, bounds, delete_truth, evaluate, numbering, reading_order, renumber,
                     exact_position, partial_cross_check, unknown_chars, update_truth)
 from .vlm import load_image
@@ -82,6 +83,7 @@ FLAGS = {
     "text_link": (1, "linked to its plate only by text similarity"),
     "match_review": (1, "looks like a physical plate (visual match below the threshold): confirm or reject"),
     "error": (2, "the last model run failed"),
+    "far_from_photo": (2, "a coordinate lies far from where the photo was taken (its GPS position)"),
 }
 
 
@@ -113,9 +115,24 @@ def _latest_extractions(conn) -> dict[int, sqlite3.Row]:
         "(SELECT max(extraction_id) FROM extraction x WHERE x.image_id = e.image_id)")}
 
 
+def _far_from_photo(conn) -> set[int]:
+    """plate_ids with a valid coordinate far from the GPS position of their photo."""
+    pos = exif.photo_positions(conn)
+    if not pos:
+        return set()
+    out = set()
+    for c in conn.execute("SELECT plate_id, image_id, lat, lon FROM coordinate WHERE origin = 'plate' "
+                          "AND valid = 1 AND lat IS NOT NULL AND plate_id IS NOT NULL"):
+        if (p := pos.get(c["image_id"])) and \
+                distance_m(c["lat"], c["lon"], p.lat, p.lon) > max(PHOTO_FAR_M, photo_limit_m(p.accuracy_m)):
+            out.add(c["plate_id"])
+    return out
+
+
 def list_images(conn: sqlite3.Connection, reviewer: str | None = None) -> list[dict]:
     """One entry per downloaded image with the indicators of its latest model run."""
     latest = _latest_extractions(conn)
+    far = _far_from_photo(conn)
     plates: dict[int, list] = {}
     for p in conn.execute(
             """SELECT p.*, r.origin AS rp_origin, r.est_status AS rp_status,
@@ -158,6 +175,8 @@ def list_images(conn: sqlite3.Connection, reviewer: str | None = None) -> list[d
                 flags.add("no_coords")
             if p["link_method"] == "text":
                 flags.add("text_link")
+            if p["plate_id"] in far:
+                flags.add("far_from_photo")
         if ex and ex["status"] == "error":
             flags.add("error")
         ms = matches.get(im["image_id"], [])
@@ -198,6 +217,24 @@ def list_images(conn: sqlite3.Connection, reviewer: str | None = None) -> list[d
         })
         if im["sha256"]:
             by_hash[im["sha256"]] = out[-1]
+    return out
+
+
+def photo_positions_of_plate(conn, rp_id: int) -> list[dict]:
+    """GPS positions of the photos of one physical plate (for the map), with how far each
+    lies from the plate's estimate."""
+    est = conn.execute("SELECT est_lat, est_lon FROM reference_point WHERE reference_point_id = ?",
+                       (rp_id,)).fetchone()
+    out = []
+    for r in conn.execute(
+            """SELECT DISTINCT c.image_id, c.lat, c.lon, c.parsed FROM coordinate c
+               JOIN plate p ON p.image_id = c.image_id
+               WHERE c.origin = 'exif' AND p.reference_point_id = ?""", (rp_id,)):
+        info = json.loads(r["parsed"])
+        d = distance_m(r["lat"], r["lon"], est["est_lat"], est["est_lon"]) if est and est["est_lat"] is not None else None
+        out.append({"image_id": r["image_id"], "lat": r["lat"], "lon": r["lon"],
+                    "accuracy_m": info.get("accuracy_m"), "taken_at": info.get("taken_at"),
+                    "distance_m": round(d, 1) if d is not None else None})
     return out
 
 
@@ -389,6 +426,21 @@ def image_detail(conn: sqlite3.Connection, image_id: int) -> dict:
     checks = {who: numbering(rows) for who, rows in by_reviewer.items()}
     image = {k: im[k] for k in im.keys() if k != "local_path"}
     image["folder"] = folder_of(im["local_path"], im["cache_code"])
+    photo = exif.photo_positions_of(conn, image_id)
+    image["photo_position"] = asdict(photo) if photo else None
+    if photo:                     # how far the phone was off at each physical plate in the photo
+        image["photo_position"]["plates"] = [
+            {"name": r["name"], "distance_m": round(distance_m(photo.lat, photo.lon, r["est_lat"], r["est_lon"]), 1),
+             "est_status": r["est_status"]}
+            for r in conn.execute(
+                """SELECT DISTINCT r.reference_point_id, r.name, r.est_lat, r.est_lon, r.est_status
+                   FROM plate p JOIN reference_point r USING (reference_point_id)
+                   WHERE p.image_id = ? AND r.est_lat IS NOT NULL""", (image_id,))]
+        for ex in extractions:
+            for p in ex["plates"]:
+                for c in p["coordinates"]:
+                    if c["valid"] and c["lat"] is not None:
+                        c["photo_m"] = round(distance_m(c["lat"], c["lon"], photo.lat, photo.lon))
     return {"image": image, "extractions": extractions,
             "truth": truth, "duplicates": [i for i in same if i != image_id],
             "visual_matches": vmatches, "match_accept": visual_match.MATCH_ACCEPT,
@@ -675,6 +727,8 @@ def make_handler(db: Path):
                 return self._run(lambda c: self._json({"plates": export.results(c)}))
             if m := re.fullmatch(r"/api/map/(\d+)/readings", path):
                 return self._run(lambda c: self._json(export.readings(c, int(m[1]))))
+            if m := re.fullmatch(r"/api/map/(\d+)/photos", path):
+                return self._run(lambda c: self._json(photo_positions_of_plate(c, int(m[1]))))
             if path == "/api/match-run":
                 return self._json(matcher.state)
             if m := re.fullmatch(r"/api/export\.(csv|gpx)", path):

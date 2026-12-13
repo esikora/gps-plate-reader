@@ -38,7 +38,8 @@ context and working rules. Update the documents when the design, schema or findi
   printed zone (Rostock at 12.1°E is in zone 32); heights, dates and handwriting are noise.
 - The downloaded photos carry no GPS positions (EXIF GPS blocks are empty). Plausibility
   comes from place names: state/agency/city on the plate and in the log (`places.py`,
-  `fetch-geodata`). Own photos (`import-photos`, image source `local`) usually have one.
+  `fetch-geodata`). Own photos (`import-photos`, image source `local`) usually have one
+  (`exif.py`, coordinate origin `exif`): a check only, never part of a plate's estimate.
 - Folders, not code, define the photo groups: an image's folder is the folder its file lies
   in (`photos.folder_of`); never hard-code folder or team names.
 
@@ -55,5 +56,5 @@ context and working rules. Update the documents when the design, schema or findi
   writes a BOM; avoid it for repository files.
 
 ## Current state (Nov 2026)
-Schema v15, prompt p4 (`ALGO_VERSION` 0.1.0-p4), main model `qwen3.5:35b-a3b`. Open tasks:
+Schema v16, prompt p4 (`ALGO_VERSION` 0.1.0-p4), main model `qwen3.5:35b-a3b`. Open tasks:
 `BACKLOG.md`.

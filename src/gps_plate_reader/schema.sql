@@ -170,7 +170,7 @@ CREATE TABLE IF NOT EXISTS plate (
     -- cross-check repaired, conflict = own cross-check failed, none = no valid coordinate
     reading_status      TEXT CHECK (reading_status IN ('confirmed', 'single', 'conflict', 'none')),
     -- how reference_point_id was found; 'manual' links are never changed by the code
-    link_method         TEXT CHECK (link_method IN ('waypoint', 'coordinate', 'text', 'truth', 'manual')),
+    link_method         TEXT CHECK (link_method IN ('waypoint', 'coordinate', 'text', 'truth', 'photo', 'manual')),
     group_check         TEXT CHECK (group_check IN ('agrees', 'differs')),  -- vs. the point's estimate
     -- pixel quality of the plate in its photo (pixel_quality.py): JSON metrics with the
     -- measuring version "v", and the class from them (provisional thresholds)

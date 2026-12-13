@@ -157,7 +157,7 @@ One row per **sighting**: a plate found in an image by one extraction run.
 | `warnings` | JSON list of parser warnings |
 | `reading_status` | this reading alone: `confirmed` / `single` (one format, or cross-check `repaired`) / `conflict` / `none` |
 | `reference_point_id` | the physical plate this sighting shows |
-| `link_method` | `waypoint` / `coordinate` / `text` / `truth` (a ground-truth row names the physical plate) / `manual`; set a link by hand with `manual`, it is kept |
+| `link_method` | `waypoint` / `coordinate` / `text` / `truth` (a ground-truth row names the physical plate) / `photo` (the photo's GPS position) / `manual`; set a link by hand with `manual`, it is kept |
 | `group_check` | `agrees` / `differs` with the plate's estimate (NULL without valid coordinate) |
 | `pixel_quality` | JSON metrics of the plate in its photo: `v` (measuring version), `plate_w`, `plate_h`, `plate_px`, `char_px`, `small_px`, `chars`, `sizes` (`[[height px, characters, rows], …]`), `edge_px`, `effective`, `contrast`, `glare` ([plate-reading.md](plate-reading.md#pixel-quality)); NULL without polygon or image file |
 | `pixel_class` | `unreadable` / `impaired` / `readable` / `unknown` (no text rows found), from `pixel_quality` with the current (provisional) thresholds |
@@ -173,7 +173,7 @@ found on a plate are stored, valid or not.
 
 | Column | Meaning |
 |---|---|
-| `origin` | `plate` (so far); `exif`, `log_text`, `listing_text` planned |
+| `origin` | `plate` (a reading of a plate) or `exif` (the GPS position of the photo, `image_id` only: no plate, no reference point; `parsed` holds `accuracy_m`, `altitude_m`, `taken_at`); `log_text`, `listing_text` planned |
 | `image_id`, `plate_id`, `log_id` | source |
 | `reference_point_id` | copied from the plate |
 | `source_text` | the text the value was parsed from |
@@ -332,3 +332,4 @@ than the code is refused. Back up the file before upgrading
 | 13 | `plate.cross_check` `repaired` (column re-created for the CHECK; views re-created); `coordinate.repair`, `repaired_lat`, `repaired_lon` (filled by `reparse-plates`) |
 | 14 | tables `match_template`, `visual_match` (visual matching; new tables only) |
 | 15 | `image.source` `local` and `cache_code` NULL for own photos (table re-created for the CHECKs, rows and ids kept; views re-created) |
+| 16 | `plate.link_method` `photo` (column re-created for the CHECK; views re-created); photo positions as `coordinate` rows with origin `exif` (filled by `reparse-plates`) |

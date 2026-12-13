@@ -22,6 +22,7 @@ physical plates. Each valid coordinate is decided in this order:
    misread value takes no part in linking or the estimate. In the estimate such a photo
    ranks below a passed cross-check or a ground-truth confirmation, above unchecked photos;
    it makes the plate `confirmed`.
+   Or it lies close to the **GPS position of its own photo** (see "Photo positions" below).
 2. **Place check** (`places.py`, stored in `coordinate.place_check` / `place_note`): kept
    only if a place or state named **on the plate** confirms the reading. A contradiction, a
    place named only in the log, or no verdict → set aside: the reading waits for a second
@@ -60,7 +61,8 @@ names all three (the reading must lie in one of them). "Pegel Amsterdam" (height
 Data (offline, `uv run fetch-geodata` → `data/geo/`, not in git): state outlines of the BKG
 (via geoBoundaries, dl-de/by-2-0) and GeoNames `cities1000` (all places with 1000+
 inhabitants, with alternate names; CC BY 4.0). Without the data the place check is skipped
-and step 3 decides. The photos carry no GPS positions (their EXIF GPS blocks are empty).
+and step 3 decides. The downloaded photos carry no GPS positions (their EXIF GPS blocks are
+empty); own photos usually do (see "Photo positions").
 
 Result after 91 images: 96 of 117 coordinates consistent, 12 contradicting, all misreads
 (zone 22 → South America, zone 52 on the Gelnhausen plate, latitude 51° for 52° on the
@@ -110,12 +112,17 @@ Notes:
    the gazetteer, else `unlisted <lat> <lon>`; repeated names get ` (2)`, ` (3)` (`Berlin (4)`,
    `Kiel (2)` next to the listed Kiel). `city` and `state` are filled from it. Generated names
    follow the estimate; a name changed by hand is kept.
-3. **text:** a sighting without a valid coordinate joins the sighting with the most similar
+3. **photo:** a sighting without a valid coordinate in a photo with a GPS position joins the
+   physical plate nearest to that position within 100 m (or twice the phone's reported
+   error, if larger). Plate positions: the mean of its linked readings, else its station
+   waypoint. E.g. an own photo whose plate the model read only as "Abt", taken 12 m from
+   the Frankfurt am Main plate.
+4. **text:** a sighting without a valid coordinate joins the sighting with the most similar
    transcription (similarity ≥ 0.8, at least 40 characters).
-4. **truth:** a sighting paired with a counting ground-truth row that names its physical
+5. **truth:** a sighting paired with a counting ground-truth row that names its physical
    plate goes to that plate, before all rules above (recomputed each time, so changing or
    deleting the row changes the link; see [ground-truth.md](ground-truth.md)).
-5. **manual** links are never changed. Discovered points without sightings are removed
+6. **manual** links are never changed. Discovered points without sightings are removed
    unless someone worked on them: status, notes, official coordinates, ground-truth rows,
    templates or visual matches (these would go with the plate).
 
@@ -132,7 +139,7 @@ readings of the same photo (different models) count as **one** photo.
 | `est_status` | Meaning |
 |---|---|
 | `confirmed` | supported by a reading that passed its own cross-check, or by 2+ photos |
-| `single` | one reading, nothing to compare; or a tie decided by the station waypoint (the other value lies outside 300 m) |
+| `single` | one reading, nothing to compare; or a tie decided by the station waypoint (the other value lies outside 300 m) or by the GPS position of one of its photos (outside 100 m) |
 | `conflict` | disagreeing values with equal support; needs another photo, another model or a manual check |
 
 Every coordinate gets its distance to the estimate (`estimate_m`), every sighting
@@ -145,6 +152,31 @@ estimate would otherwise confirm the estimate with itself. Recomputed at each re
 
 Known limits: two plates closer than 100 m would merge; a misread value landing within 100 m
 of another plate would join their groups.
+
+## Photo positions (EXIF GPS)
+
+Phone photos store where they were taken (EXIF GPS). The downloaded geocaching photos
+have none (the platform strips them), own photos registered with `import-photos` usually
+do: 35 of the first 37. `exif.py` reads position, reported error (`GPSHPositioningError`),
+altitude and the time taken, without the model; `import-photos` and `download-images` store
+it, `reparse-plates` fills in photos without one. Stored as a `coordinate` row with origin
+`exif` for the image: no plate, no physical plate.
+
+A phone is off by metres to tens of metres, the plate prints its own position to the
+centimetre: **the photo position never enters a plate's estimate.** It is a check:
+- **Plausibility:** a reading within 100 m of its photo's position (or twice the reported
+  error) is established, like one near a station waypoint. A single own photo with a failed
+  cross-check thus gives a plate at once.
+- **Tie-break:** two disagreeing values with equal support (the plate's geographic and UTM
+  value disagree, one photo): the one near the photo position wins, status `single`.
+- **Linking:** a sighting without a valid coordinate joins the plate near the photo
+  (linking step 3).
+- **Review page:** a reading more than 500 m from its photo's position is flagged
+  `far from photo`; the details show the photo position, its error and how far it lies
+  from each plate in the photo; the map shows the photo positions of the selected plate.
+
+First own photos: the plates' printed positions and the phone positions agreed within
+1–2 m (iPhone, reported error 3–14 m).
 
 ## Visual matching: photos without readable text
 

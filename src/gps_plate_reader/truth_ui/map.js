@@ -237,6 +237,16 @@ async function selectPlate_(rpId, pan) {
         .on("click", () => showImage(r.image_id, rpId))
         .addTo(mapState.extra);
     }
+    const photos = await api(`/api/map/${rpId}/photos`);
+    if (mapState.selected !== rpId) return;
+    for (const ph of photos) {
+      line([ph.lat, ph.lon], "#c2410c");
+      L.circleMarker([ph.lat, ph.lon], {radius: 4, weight: 1.5, color: "#c2410c", fillColor: "#c2410c", fillOpacity: .8})
+        .bindTooltip(`photo position (GPS) of image ${ph.image_id}${ph.accuracy_m != null ? ` ±${Math.round(ph.accuracy_m)} m` : ""}` +
+                     `${ph.distance_m != null ? `<br>${km(ph.distance_m)} from the plate` : ""}${ph.taken_at ? `<br>taken ${esc(ph.taken_at.replace("T", " "))}` : ""}`)
+        .on("click", () => showImage(ph.image_id, rpId))
+        .addTo(mapState.extra);
+    }
   } catch (err) {
     status(err.message, true);
   }

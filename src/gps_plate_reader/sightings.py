@@ -20,7 +20,11 @@ Linking, in this order (a manual link, link_method 'manual', is never changed):
                of becoming a new one. Known: listed stations with sightings and verified
                clusters (two photos or a passed cross-check). A real second plate of the same
                town stays separate as soon as a second photo or its cross-check confirms it.
-3. text:       a sighting without a valid coordinate joins the sighting whose transcription is
+3. photo:      a sighting without a valid coordinate in a photo with a GPS position (exif.py,
+               own phone photos) joins the physical plate nearest to that position, if one
+               lies within photo_limit_m (PHOTO_NEAR_M, more for a vague phone position);
+               plate positions from its linked readings, else its station waypoint
+4. text:       a sighting without a valid coordinate joins the sighting whose transcription is
                most similar (ratio >= TEXT_SIMILARITY), e.g. a reading with a garbled number
 
 Names of discovered plates: the place named on the plate (place check), else the nearest
@@ -39,16 +43,17 @@ ground-truth row confirms that coordinate), then photos whose cross-check was re
 (one digit), then all photos,
 then the finer printed precision. Byte-identical photos (same sha256) and several readings
 of the same photo (different models) count as one photo. If two disagreeing values have
-equal support, the station waypoint of a listed plate breaks the tie when only one of them
-lies within LINK_WAYPOINT_M of it (status 'single': nothing confirms it, but the other value
-is ruled out).
+equal support, the station waypoint of a listed plate (within LINK_WAYPOINT_M) or the GPS
+position of one of its photos (within photo_limit_m) breaks the tie when only one of them
+lies near it (status 'single': nothing confirms it, but the other value is ruled out).
 
 Plausibility, before linking. A coordinate takes part in linking and in the estimate if
 1. it is established: another photo agrees within CLUSTER_M, or it is part of its plate's
    passed cross-check or the other value of a repaired one (unless the place on the
    plate contradicts it), or it lies within LINK_WAYPOINT_M of a station waypoint, or it
    agrees (within the printed precision of both) with the exact position of the counting
-   ground-truth row its sighting is paired with (a reviewer read it in the photo); else
+   ground-truth row its sighting is paired with (a reviewer read it in the photo), or it
+   lies within photo_limit_m of the GPS position of its own photo (exif.py); else
 2. its place check (places.py) decides: kept only if a place or state named on the plate
    itself confirms it. A place named only in the log, or no verdict, is not enough: a
    single unverified reading is too often invented by the model (unreadable plates read
@@ -82,6 +87,14 @@ PLAUSIBLE_M = 50_000        # without geodata: unverified single reading farther
 COPY_M = 25_000             # unverified cluster this close to a known plate ...
 COPY_WORD_PLATES = 2        # ... sharing a word that at most this many known plates have: a copy
 COPY_WORD_CHARS = 5         # shorter words are too common
+PHOTO_NEAR_M = 100          # reading <-> GPS position of its photo: plausible, or link a photo
+PHOTO_FAR_M = 500           # farther: the reading is suspect (flag in the review page)
+
+
+def photo_limit_m(accuracy_m: float | None) -> float:
+    """How far a plate may lie from the photo's GPS position: PHOTO_NEAR_M, or twice the
+    positioning error the phone reported if that is larger."""
+    return max(PHOTO_NEAR_M, 2 * (accuracy_m or 0))
 
 
 @dataclass
@@ -109,6 +122,7 @@ class _Sighting:
     repaired: bool = False                                   # own cross-check repaired (one digit)
     misread: list[_Coord] = field(default_factory=list)       # the repaired (misread) value
     repair_confirmed: set[int] = field(default_factory=set)  # the other value, which the repair confirms
+    photo_pos: tuple[float, float, float | None] | None = None   # GPS of the photo: lat, lon, accuracy
 
 
 def distance_m(lat1, lon1, lat2, lon2) -> float:
@@ -152,6 +166,13 @@ def _load(conn: sqlite3.Connection) -> dict[int, _Sighting]:
             pc = SimpleNamespace(format=r["format"], parsed=json.loads(r["parsed"]))
             c = _Coord(r["coordinate_id"], r["plate_id"], r["lat"], r["lon"], resolution_m(pc))
             (s.misread if s.repaired and r["repair"] else s.coords).append(c)
+    positions = {r["image_id"]: (r["lat"], r["lon"], json.loads(r["parsed"] or "{}").get("accuracy_m"))
+                 for r in conn.execute("SELECT image_id, lat, lon, parsed FROM coordinate "
+                                       "WHERE origin = 'exif' AND lat IS NOT NULL")}
+    if positions:
+        for r in conn.execute("SELECT plate_id, image_id FROM plate"):
+            if (s := sightings.get(r["plate_id"])) and (pos := positions.get(r["image_id"])):
+                s.photo_pos = pos
     return sightings
 
 
@@ -192,6 +213,12 @@ def _set_aside_implausible(conn, sightings: dict[int, _Sighting], place_checked:
             s.truth_confirmed = {c.coordinate_id for c in s.coords
                                  if distance_m(c.lat, c.lon, lat, lon) <= max(CROSS_CHECK_OK_M, c.res_m + res)}
             established |= s.truth_confirmed
+    # the phone's GPS position of the photo: a reading close to it is plausible
+    for s in sightings.values():
+        if s.photo_pos:
+            lat, lon, acc = s.photo_pos
+            established |= {c.coordinate_id for c in s.coords
+                            if distance_m(c.lat, c.lon, lat, lon) <= photo_limit_m(acc)}
     # digit repair stage 2: a unique one-digit repair confirms the other value of the plate,
     # unless the place named on the plate contradicts it
     for s in sightings.values():
@@ -405,6 +432,30 @@ def _similarity(text: str, m: difflib.SequenceMatcher) -> float:
     return _similarities[key]
 
 
+def _link_by_photo(conn, sightings: dict[int, _Sighting]) -> None:
+    """Sightings without a valid coordinate in a photo with a GPS position join the nearest
+    physical plate within photo_limit_m (module doc, step 3)."""
+    if not any(s.photo_pos for s in sightings.values()):
+        return
+    coords: dict[int, list[_Coord]] = {}
+    for s in sightings.values():
+        if s.reference_point_id and s.coords:
+            coords.setdefault(s.reference_point_id, []).extend(s.coords)
+    where = {rp: (sum(c.lat for c in cs) / len(cs), sum(c.lon for c in cs) / len(cs))
+             for rp, cs in coords.items()}
+    for w in conn.execute("SELECT reference_point_id, lat, lon FROM waypoint "
+                          "WHERE reference_point_id IS NOT NULL AND lat IS NOT NULL"):
+        where.setdefault(w["reference_point_id"], (w["lat"], w["lon"]))
+    for s in sightings.values():
+        if s.reference_point_id or s.coords or not s.photo_pos or s.link_method == "manual":
+            continue
+        lat, lon, acc = s.photo_pos
+        best = min(((distance_m(lat, lon, plat, plon), rp) for rp, (plat, plon) in where.items()),
+                   default=None)
+        if best and best[0] <= photo_limit_m(acc):
+            s.reference_point_id, s.link_method = best[1], "photo"
+
+
 def _link_by_text(sightings: dict[int, _Sighting]) -> None:
     # one matcher per linked text: difflib indexes the second sequence, so it is built once
     # and only the first one is swapped (indexing it per pair took seconds per regroup)
@@ -452,8 +503,12 @@ def _estimate(group: list[_Sighting], stations: list[tuple[float, float]] = ()
     (top, best, photos) = scored[0]
     rival = next(((sc, c, ph) for sc, c, ph in scored[1:] if not _agree(c, best)), None)
 
+    # where the plate must be: its station waypoint, the GPS positions of its photos
+    anchors = [(lat, lon, LINK_WAYPOINT_M) for lat, lon in stations]
+    anchors += [(s.photo_pos[0], s.photo_pos[1], photo_limit_m(s.photo_pos[2])) for s in group if s.photo_pos]
+
     def at_station(c: _Coord) -> bool:
-        return any(distance_m(c.lat, c.lon, lat, lon) <= LINK_WAYPOINT_M for lat, lon in stations)
+        return any(distance_m(c.lat, c.lon, lat, lon) <= limit for lat, lon, limit in anchors)
 
     if rival and rival[0][:3] == top[:3]:
         if at_station(best) != at_station(rival[1]):
@@ -529,6 +584,7 @@ def update_groups(conn: sqlite3.Connection) -> dict[str, int]:
         _link_waypoints(conn, sightings)
         _link_by_truth(sightings, truth_links(conn, pairs))
         _link_discovered(conn, sightings, previous)
+        _link_by_photo(conn, sightings)
         _link_by_text(sightings)
 
         for s in sightings.values():

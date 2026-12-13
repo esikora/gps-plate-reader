@@ -2,7 +2,8 @@
 
     uv run import-photos data/images/Team_AKF
 
-Photos that are not (yet) in a cache's logs, e.g. your own. Each file becomes an image with
+Photos that are not (yet) in a cache's logs, e.g. your own. Their GPS position, if the phone
+stored one, is kept as the photo position (exif.py). Each file becomes an image with
 source 'local', no cache and no log; the folder's name is its folder in the review page
 (filter "Folder"), like data/images/<GC code>/ for the downloaded photos. The files stay
 where they are and are read in place: JPEG, PNG, WebP and the phone format HEIC/HEIF.
@@ -19,6 +20,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .db import DEFAULT_DB, connect
+from .exif import read_position, store_position
 from .vlm import load_image
 
 PHOTO_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}
@@ -59,11 +61,14 @@ def import_folder(conn: sqlite3.Connection, folder: Path) -> dict:
                                       downloaded_at, local_path, sha256, width, height)
                    VALUES (NULL, NULL, 'local', ?, ?, ?, 1, ?, ?, ?, ?, ?)""",
                 (p.stem, url, p.name, now, _stored_path(p), sha, width, height))
+            image_id = conn.execute("SELECT image_id FROM image WHERE url = ?", (url,)).fetchone()[0]
+            store_position(conn, image_id, read_position(p))
             out["new"] += 1
         elif row["sha256"] != sha:
             conn.execute("""UPDATE image SET local_path = ?, sha256 = ?, width = ?, height = ?,
                                              downloaded_at = ? WHERE image_id = ?""",
                          (_stored_path(p), sha, width, height, now, row["image_id"]))
+            store_position(conn, row["image_id"], read_position(p))
             out["changed"] += 1
         else:
             out["unchanged"] += 1

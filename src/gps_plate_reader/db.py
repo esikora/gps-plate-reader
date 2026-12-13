@@ -7,7 +7,7 @@ import sqlite3
 from importlib import resources
 from pathlib import Path
 
-SCHEMA_VERSION = 15
+SCHEMA_VERSION = 16
 DEFAULT_DB = Path("data/plates.sqlite")
 
 # Steps run before schema.sql is (re)applied, keyed by the version they upgrade from.
@@ -89,6 +89,8 @@ MIGRATIONS = {
     # created by schema.sql)
     # v14 -> v15: own photos (image.source 'local' without a cache), see _image_local
     14: lambda conn: _image_local(conn),
+    # v15 -> v16: plate.link_method 'photo' (linked by the photo's GPS position)
+    15: lambda conn: _link_method_photo(conn),
 }
 
 
@@ -128,6 +130,17 @@ def _link_method_truth(conn: sqlite3.Connection) -> None:
     conn.execute("ALTER TABLE plate DROP COLUMN link_method")
     conn.execute("ALTER TABLE plate ADD COLUMN link_method TEXT "
                  "CHECK (link_method IN ('waypoint', 'coordinate', 'text', 'truth', 'manual'))")
+    conn.executemany("UPDATE plate SET link_method = ? WHERE plate_id = ?", [(m, p) for p, m in links])
+
+
+def _link_method_photo(conn: sqlite3.Connection) -> None:
+    """As _link_method_truth, with the value 'photo'."""
+    links = conn.execute("SELECT plate_id, link_method FROM plate WHERE link_method IS NOT NULL").fetchall()
+    for (view,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'view'").fetchall():
+        conn.execute(f"DROP VIEW {view}")
+    conn.execute("ALTER TABLE plate DROP COLUMN link_method")
+    conn.execute("ALTER TABLE plate ADD COLUMN link_method TEXT CHECK (link_method IN "
+                 "('waypoint', 'coordinate', 'text', 'truth', 'photo', 'manual'))")
     conn.executemany("UPDATE plate SET link_method = ? WHERE plate_id = ?", [(m, p) for p, m in links])
 
 

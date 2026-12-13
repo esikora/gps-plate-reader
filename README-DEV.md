@@ -54,7 +54,9 @@ flowchart TD
   retried on the next run.
 - **No GPS positions in the photos:** 51 images carry an EXIF GPS block, but it is empty
   (version tag only); the photo platform strips positions on upload. Own photos registered
-  with `import-photos` usually do carry one (not used yet).
+  with `import-photos` usually do carry one: `exif.py` stores it as a check (plausibility,
+  tie-break, linking; never in the estimate):
+  [physical-plates.md](docs/physical-plates.md#photo-positions-exif-gps).
 - `import-photos <folder>` registers own photos (image `source` `local`, no cache, no log,
   URL `local:<folder>/<file>`); they are read in place. The review page lists every image
   under the name of the folder its file lies in (`photos.folder_of`), so the folder filter
@@ -139,6 +141,7 @@ Code layout (`src/gps_plate_reader/`):
 |---|---|
 | `gpx_import.py`, `download.py`, `images.py` | GPX import, image download, image handling |
 | `photos.py` | `import-photos`: own photos from a local folder; the folder of an image |
+| `exif.py` | photo positions (EXIF GPS): read and store; used by `sightings.py` and the review page |
 | `vlm.py` | Ollama calls, prompts (`PROMPT_VERSION`), detection and reading |
 | `extract.py` | `extract-plates` / `reparse-plates`: runs, storage, per-plate assessment |
 | `parse_coords.py` | deterministic parsing, conversion and cross-check |

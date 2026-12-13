@@ -88,7 +88,10 @@ in a folder of their own under `data/images/` and register them:
 
 JPEG, PNG, WebP and the phone format HEIC are read in place. The folder's name becomes a
 filter in the review page ("Folder"), next to the folder of the downloaded photos
-(`data/images/<GC code>/`). Run it again after adding photos.
+(`data/images/<GC code>/`). Run it again after adding photos. The GPS position your phone
+stored in a photo is kept as a check: readings near it count as plausible, readings far
+from it are flagged, and a photo whose plate can't be read joins the plate next to it. It
+never replaces the position printed on the plate.
 
 **2. Fetch the place data (once)**
 
@@ -161,7 +164,9 @@ Two views, switched at the top or with `m`:
 - **Photo** with the detected plates (box, corners, numbers in reading order). Wheel to
   zoom, drag to pan. The bar below the photo sets its height.
 - **Model runs** below the photo: each reading with its coordinates, checks, repair hints
-  and pixel quality, and the visual matches of the photo (confirm or reject).
+  and pixel quality, and the visual matches of the photo (confirm or reject). For a photo
+  with a GPS position (own phone photos): where it was taken, how exact, and how far that
+  is from each plate in the photo, and each reading's distance to it.
 - **Ground truth** on the right: what the plate really says. Type the text as printed
   (`?` for an illegible character, `[8?]` for a probable one); the page shows at once what
   the parser makes of it. Draw the true corners if the detection is off. `g` folds the
@@ -177,8 +182,9 @@ Two views, switched at the top or with `m`:
 **Map**
 - Every physical plate at its position, coloured by status (black ring: a station of the
   cache), with a filterable list and CSV/GPX download of what is shown.
-- Selecting a plate shows its single readings, the cache station and the official
-  position; the popup opens its photos in Details or its edit dialog.
+- Selecting a plate shows its single readings, the cache station, the official position
+  and the GPS positions of its photos; the popup opens its photos in Details or its edit
+  dialog.
 
 The map loads [Leaflet](https://leafletjs.com) and the OpenStreetMap tiles from the
 internet; Details works offline.
