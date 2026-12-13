@@ -157,8 +157,11 @@ function renderMatches() {
       <small class="muted">Searching takes a few minutes; the page stays usable. A template should show the plate and the
         surface right around it (stains, joints): that makes it unique.</small>
     </form>` : "";
+  // progress on every photo; the result of a finished search only on the photo it was started
+  // from (the status bar reports it too), not as a "Visual matches" section on every photo
   const job = mstate.job;
-  const jobLine = job && (job.running || job.result || job.error) ? `<div class="vjob ${job.error ? "invalid" : "muted"}">${
+  const showJob = job && (job.running || ((job.result || job.error) && mstate.jobImage === state.current));
+  const jobLine = showJob ? `<div class="vjob ${job.error ? "invalid" : "muted"}">${
     job.running ? `searching the photos for ${esc(job.plate)}: ${job.done} of ${job.total || "…"}`
     : job.error ? `matching failed: ${esc(job.error)}`
     : `${esc(job.plate)}: ${job.result.accepted} photos accepted, ${job.result.candidates} candidates for review (of ${job.result.photos})`}</div>` : "";
@@ -249,6 +252,7 @@ async function refreshMatches(list) {
 
 async function startJob(request) {
   try {
+    mstate.jobImage = state.current;
     mstate.job = await request();
     renderMatches();
     drawOverlay();
