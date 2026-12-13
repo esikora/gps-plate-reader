@@ -26,6 +26,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from PIL import Image, ImageOps
+from pillow_heif import register_heif_opener
+
+register_heif_opener()      # own phone photos (HEIC/HEIF) open like any other image
 
 PROMPT_VERSION = "p4"
 DEFAULT_URL = "http://localhost:11434"

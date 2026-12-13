@@ -81,6 +81,15 @@ The import reads the listing, the logs, all image links and the stations (child
 waypoints). Both commands can be run again: new logs and images are added, failed
 downloads are retried, nothing done is lost.
 
+**Own photos (optional).** Photos of plates you took yourself, not (yet) in a log: put them
+in a folder of their own under `data/images/` and register them:
+
+    uv run import-photos data/images/<your folder>
+
+JPEG, PNG, WebP and the phone format HEIC are read in place. The folder's name becomes a
+filter in the review page ("Folder"), next to the folder of the downloaded photos
+(`data/images/<GC code>/`). Run it again after adding photos.
+
 **2. Fetch the place data (once)**
 
     uv run fetch-geodata               # German state outlines and place names, ~11 MB
@@ -93,6 +102,7 @@ skipped.
     uv run extract-plates --model qwen3.5:35b-a3b --sample 25   # try a few first
     uv run extract-plates --model qwen3.5:35b-a3b               # all photos not read yet
     uv run extract-plates --model qwen3.5:35b-a3b --ids 61,69   # chosen photos
+    uv run extract-plates --model qwen3.5:35b-a3b --folder <your folder>   # only one folder
     uv run extract-plates --model qwen3.5:35b-a3b --file photo.jpg --out result.json   # any file, no database
 
 Long runs can be stopped and started again; photos already read with the same model and
@@ -121,6 +131,7 @@ one waypoint per plate with a position (green flag: confirmed).
 |---|---|
 | `import-gpx` | Import a GSAK GPX export: listing, logs, image links, stations |
 | `download-images` | Download the full-size photos (`--limit`, `--workers`, `--skip-failed`) |
+| `import-photos` | Register your own photos from a local folder (also HEIC) |
 | `fetch-geodata` | Download state outlines and place names for the place check |
 | `extract-plates` | Detect and read the plates with the vision model, parse and store |
 | `reparse-plates` | Parse the stored readings again after a parser update (no model) and regroup |
@@ -206,6 +217,9 @@ Bug reports and ideas are welcome as issues; pull requests only after agreement 
   [OpenCV](https://opencv.org) (`opencv-python-headless`, Apache 2.0),
   [Pillow](https://python-pillow.org) (MIT-CMU), [pyproj](https://pyproj4.github.io/pyproj/)
   (MIT) with [PROJ](https://proj.org) (MIT); tests with [pytest](https://pytest.org) (MIT).
+- **HEIC photos:** [pillow-heif](https://github.com/bigcat88/pillow_heif) (BSD-3-Clause; its
+  binary wheels are GPL-2.0, as they bundle libheif and libde265 (LGPL-3.0) and x265
+  (GPL-2.0)). Installed from PyPI by `uv sync`, not distributed with this repository.
 - **Map:** [Leaflet](https://leafletjs.com) (BSD-2-Clause); map data ©
   [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL), tiles by the OpenStreetMap
   Foundation under its [tile usage policy](https://operations.osmfoundation.org/policies/tiles/).

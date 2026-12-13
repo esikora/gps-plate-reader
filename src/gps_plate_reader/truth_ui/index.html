@@ -31,6 +31,9 @@
       <option value="unprocessed">not processed yet</option>
     </select>
   </label>
+  <label title="only the photos of one folder: data/images/<GC code>/ (downloaded) or a folder of own photos (import-photos)">Folder
+    <select id="folder"><option value="">all</option></select>
+  </label>
   <label title="group the list by physical plate (an image with several plates appears under each)"><input type="checkbox" id="group"> by physical plate</label>
   <label>Image <input id="goto" type="number" min="1" placeholder="id"></label>
   </span>
@@ -259,6 +262,7 @@
       by the Qwen team, Alibaba Cloud (Apache 2.0), in <a href="https://ollama.com" target="_blank" rel="noopener">Ollama</a> (MIT).</li>
     <li>Map: <a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a> (BSD-2-Clause).</li>
     <li>Python: NumPy (BSD-3-Clause), OpenCV (Apache 2.0), Pillow (MIT-CMU), pyproj (MIT) with PROJ (MIT).</li>
+    <li>HEIC photos: pillow-heif (BSD-3-Clause; binary wheels GPL-2.0: libheif and libde265 LGPL-3.0, x265 GPL-2.0).</li>
   </ul>
   <div class="buttons"><button type="button" id="about-close">Close</button></div>
 </dialog>

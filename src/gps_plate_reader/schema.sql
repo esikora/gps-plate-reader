@@ -46,16 +46,17 @@ CREATE TABLE IF NOT EXISTS log_entry (
 );
 CREATE INDEX IF NOT EXISTS ix_log_entry_author ON log_entry(author);
 
--- One row per image URL. log_id IS NULL <=> image belongs to the listing itself.
+-- One row per image URL: a photo of the cache listing (source 'listing'), of a log ('log',
+-- log_id set), or an own photo from a local folder ('local', no cache; import-photos).
 CREATE TABLE IF NOT EXISTS image (
     image_id         INTEGER PRIMARY KEY,
     guid             TEXT,                       -- gsak:iguid (for log images != file name)
-    cache_code       TEXT NOT NULL REFERENCES cache(gc_code) ON DELETE CASCADE,
+    cache_code       TEXT REFERENCES cache(gc_code) ON DELETE CASCADE,   -- NULL for 'local'
     log_id           INTEGER REFERENCES log_entry(log_id) ON DELETE CASCADE,
-    source           TEXT NOT NULL CHECK (source IN ('listing', 'log')),
+    source           TEXT NOT NULL CHECK (source IN ('listing', 'log', 'local')),
     name             TEXT,                       -- label given by the uploader (if any)
     description      TEXT,
-    url              TEXT NOT NULL UNIQUE,
+    url              TEXT NOT NULL UNIQUE,       -- 'local:<folder>/<file>' for own photos
     file_name        TEXT NOT NULL,
     -- download state
     downloaded       INTEGER NOT NULL DEFAULT 0 CHECK (downloaded IN (0, 1)),
@@ -68,7 +69,8 @@ CREATE TABLE IF NOT EXISTS image (
     -- processing summary (details live in extraction / plate)
     contains_plate   INTEGER CHECK (contains_plate IN (0, 1)),   -- NULL = unknown
     extraction_done  INTEGER NOT NULL DEFAULT 0 CHECK (extraction_done IN (0, 1)),
-    CHECK ((source = 'listing') = (log_id IS NULL))
+    CHECK ((source = 'log') = (log_id IS NOT NULL)),
+    CHECK ((source = 'local') = (cache_code IS NULL))
 );
 CREATE INDEX IF NOT EXISTS ix_image_log ON image(log_id);
 CREATE INDEX IF NOT EXISTS ix_image_todo ON image(downloaded, extraction_done);

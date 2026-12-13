@@ -46,13 +46,26 @@ async function loadList(keepScroll = false) {
   state.images = data.images;
   state.flags = data.flags;
   state.physical = data.physical;
+  renderFolders();
   renderList();
   if (keepScroll) $("#list-pane").scrollTop = top;
 }
 
+// the folder filter offers the folders the photos lie in (data/images/<GC code>/, own photos)
+function renderFolders() {
+  const sel = $("#folder");
+  const want = sel.value || store.get("folder", "");
+  const folders = [...new Set(state.images.map((r) => r.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const count = (f) => state.images.filter((r) => r.folder === f).length;
+  sel.innerHTML = `<option value="">all</option>` + folders.map((f) =>
+    `<option value="${esc(f)}">${esc(f)} (${count(f)})</option>`).join("");
+  sel.value = folders.includes(want) ? want : "";
+}
+
 function renderList() {
   const f = $("#filter").value;
-  let rows = state.images;
+  const folder = $("#folder").value;
+  let rows = folder ? state.images.filter((r) => r.folder === folder) : state.images;
   if (f === "todo") rows = rows.filter((r) => r.status && !r.reviewed_by_me && r.priority > 0)
     .sort((a, b) => b.priority - a.priority || a.image_id - b.image_id);
   else if (f === "mine") rows = rows.filter((r) => r.reviewed_by_me);
@@ -72,7 +85,7 @@ function renderList() {
   const row = (r, gid = null) => `
     <tr data-id="${r.image_id}" ${gid != null ? `data-in="${gid}"` : ""} class="${isCurrent(r.image_id, gid) ? "current" : ""} ${r.reviewed_by_me ? "done" : ""} ${gid != null ? "member" : ""}">
       <td>${r.image_id}</td>
-      <td title="${esc(r.author || "")} ${esc(r.log_date || "")}">${r.source === "listing" ? "L" : "log"}</td>
+      <td title="${esc(r.folder || "")}: ${esc(r.author || "")} ${esc(r.log_date || "")}">${r.source === "listing" ? "L" : r.source === "local" ? "own" : "log"}</td>
       <td>${r.status ? r.priority : '<span class="muted">–</span>'}</td>
       <td>${matchChip(r)}${repairChip(r)}${pixelChip(r.pixel)}${r.duplicates.length ? `<span class="chip dup" title="same file as image ${r.duplicates.join(", ")}">×${r.duplicates.length + 1}</span>` : ""}${r.status === "no_plate" ? '<span class="chip">no plate</span>' : ""}${r.flags.map((fl) =>
         `<span class="chip w${weight(fl)}" title="${esc(state.flags[fl])}">${fl.replace("_", " ")}</span>`).join("")}</td>
@@ -82,7 +95,7 @@ function renderList() {
   if (!$("#group").checked) {
     state.shown = rows.map((r) => ({image_id: r.image_id, group: null}));
     $("#list tbody").innerHTML = rows.map((r) => row(r)).join("");
-    $("#list-summary").textContent = `${rows.length} of ${state.images.length} images`;
+    $("#list-summary").textContent = `${rows.length} of ${state.images.length} images${folder ? ` (folder ${folder})` : ""}`;
     return;
   }
   // tree: one group per physical plate, by name; images without one last
@@ -221,9 +234,11 @@ function renderHead() {
   const im = state.detail.image;
   $("#title").textContent = `Image ${im.image_id} · ${im.source}`;
   const log = im.log_text ? `<details><summary>log text</summary><pre>${esc(im.log_text)}</pre></details>` : "";
-  $("#meta").innerHTML = `${esc(im.author || "")} ${esc(im.log_date || "")} ${esc(im.log_type || "")} ·
+  const original = im.source === "local" ? `/api/images/${im.image_id}/file` : im.url;
+  const by = [im.folder, [im.author, im.log_date, im.log_type].filter(Boolean).join(" ")].filter(Boolean);
+  $("#meta").innerHTML = `${by.map(esc).join(" · ")} ·
     ${esc(im.file_name)} ${im.width ? `· ${im.width}×${im.height}` : ""} ·
-    <a href="${esc(im.url)}" target="_blank" rel="noopener">original</a>
+    <a href="${esc(original)}" target="_blank" rel="noopener">original</a>
     ${state.detail.duplicates.length ? `<div class="dup">Same file as image ${state.detail.duplicates.join(", ")}: their model runs are listed too, and ground truth recorded here applies to all of them.</div>` : ""}${log}`;
 }
 
@@ -1029,6 +1044,7 @@ $("#filter").value = store.get("filter", "todo");
 $("#group").checked = store.get("group", "0") === "1";
 $("#group").addEventListener("change", () => { store.set("group", $("#group").checked ? "1" : "0"); renderList(); });
 $("#filter").addEventListener("change", () => { store.set("filter", $("#filter").value); renderList(); });
+$("#folder").addEventListener("change", () => { store.set("folder", $("#folder").value); renderList(); });
 $("#goto").addEventListener("change", () => { const id = Number($("#goto").value); if (id) openImage(id); });
 $("#prev").addEventListener("click", () => step(-1));
 $("#next").addEventListener("click", () => step(1));

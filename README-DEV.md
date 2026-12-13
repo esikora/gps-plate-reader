@@ -53,7 +53,13 @@ flowchart TD
   downloaded, 474 distinct files by SHA-256). Failures are stored in `download_error` and
   retried on the next run.
 - **No GPS positions in the photos:** 51 images carry an EXIF GPS block, but it is empty
-  (version tag only); the photo platform strips positions on upload.
+  (version tag only); the photo platform strips positions on upload. Own photos registered
+  with `import-photos` usually do carry one (not used yet).
+- `import-photos <folder>` registers own photos (image `source` `local`, no cache, no log,
+  URL `local:<folder>/<file>`); they are read in place. The review page lists every image
+  under the name of the folder its file lies in (`photos.folder_of`), so the folder filter
+  follows the folders. HEIC/HEIF opens through `pillow-heif` (registered in `vlm.py`); the
+  server sends it to the browser as an upright JPEG.
 - **Place names** for the plausibility check: German state outlines (BKG, via geoBoundaries,
   [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)) and places with 1000+ inhabitants
   ([GeoNames](https://www.geonames.org) cities1000, CC BY 4.0), fetched with `fetch-geodata`
@@ -132,6 +138,7 @@ Code layout (`src/gps_plate_reader/`):
 | Module | Role |
 |---|---|
 | `gpx_import.py`, `download.py`, `images.py` | GPX import, image download, image handling |
+| `photos.py` | `import-photos`: own photos from a local folder; the folder of an image |
 | `vlm.py` | Ollama calls, prompts (`PROMPT_VERSION`), detection and reading |
 | `extract.py` | `extract-plates` / `reparse-plates`: runs, storage, per-plate assessment |
 | `parse_coords.py` | deterministic parsing, conversion and cross-check |

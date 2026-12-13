@@ -13,11 +13,13 @@ dependencies = [
     "numpy>=2.5.5",
     "opencv-python-headless>=5.1.0.95",
     "pillow>=13.0.0",
+    "pillow-heif>=1.9.0",
     "pyproj>=3.8.0",
 ]
 
 [project.scripts]
 import-gpx = "gps_plate_reader.gpx_import:main"
+import-photos = "gps_plate_reader.photos:main"
 parse-coords = "gps_plate_reader.parse_coords:main"
 extract-plates = "gps_plate_reader.extract:main"
 reparse-plates = "gps_plate_reader.extract:reparse_main"

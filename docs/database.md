@@ -66,7 +66,11 @@ known plate locations.
 `text`.
 
 ### `image`
-One row per image URL; `log_id` NULL ⇔ listing image (`source` = `listing`).
+One row per image URL. `source`: `listing` (photo of the cache listing), `log` (`log_id`
+set) or `local` (own photo registered with `import-photos`: no cache, no log, URL
+`local:<folder>/<file>`, read in place from `local_path`). The review page groups images by
+the folder their file lies in (`photos.folder_of`), e.g. `GCBJ5Y4` or the folder of the own
+photos.
 
 | Column | Meaning |
 |---|---|
@@ -327,3 +331,4 @@ than the code is refused. Back up the file before upgrading
 | 12 | `plate.pixel_quality`, `pixel_class` (filled by `reparse-plates` or `pixel-quality`) |
 | 13 | `plate.cross_check` `repaired` (column re-created for the CHECK; views re-created); `coordinate.repair`, `repaired_lat`, `repaired_lon` (filled by `reparse-plates`) |
 | 14 | tables `match_template`, `visual_match` (visual matching; new tables only) |
+| 15 | `image.source` `local` and `cache_code` NULL for own photos (table re-created for the CHECKs, rows and ids kept; views re-created) |

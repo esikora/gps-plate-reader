@@ -25,6 +25,7 @@ from pathlib import Path
 
 from .db import DEFAULT_DB, connect
 from .parse_coords import PlateResult, parse_plate_text
+from .photos import folder_of
 from .pixel_quality import update_plates as update_pixel_quality
 from .sightings import distance_m, update_groups
 from .truth import update_positions as update_truth_positions
@@ -251,8 +252,10 @@ def summarize(reading: ImageReading) -> str:
 
 
 def select_images(conn: sqlite3.Connection, args) -> list[sqlite3.Row]:
-    rows = conn.execute("SELECT image_id, local_path, sha256, name FROM image "
+    rows = conn.execute("SELECT image_id, local_path, sha256, name, cache_code FROM image "
                         "WHERE downloaded = 1 ORDER BY image_id").fetchall()
+    if args.folder:
+        rows = [r for r in rows if folder_of(r["local_path"], r["cache_code"]) == args.folder]
     if args.ids:
         wanted = {int(i) for i in args.ids.split(",")}
         rows = [r for r in rows if r["image_id"] in wanted]
@@ -282,6 +285,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--file", type=Path, nargs="+", help="image file(s) outside the DB; prints JSON")
     ap.add_argument("--out", type=Path, help="with --file: write the JSON here instead of stdout")
     ap.add_argument("--ids", help="comma separated image ids")
+    ap.add_argument("--folder", help="only the photos of this folder, e.g. GCBJ5Y4 or the folder "
+                                     "of your own photos (import-photos)")
     ap.add_argument("--sample", type=int, help="random sample of N downloaded images")
     ap.add_argument("--seed", type=int, default=1, help="seed for --sample (default 1)")
     ap.add_argument("--limit", type=int, help="process at most N images")

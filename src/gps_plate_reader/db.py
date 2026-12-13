@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from importlib import resources
 from pathlib import Path
 
-SCHEMA_VERSION = 14
+SCHEMA_VERSION = 15
 DEFAULT_DB = Path("data/plates.sqlite")
 
 # Steps run before schema.sql is (re)applied, keyed by the version they upgrade from.
@@ -86,6 +87,8 @@ MIGRATIONS = {
     12: lambda conn: _cross_check_repaired(conn),
     # v13 -> v14: visual matching, tables match_template and visual_match (new tables only,
     # created by schema.sql)
+    # v14 -> v15: own photos (image.source 'local' without a cache), see _image_local
+    14: lambda conn: _image_local(conn),
 }
 
 
@@ -139,6 +142,33 @@ def _cross_check_repaired(conn: sqlite3.Connection) -> None:
                  "CHECK (cross_check IN ('ok', 'warn', 'mismatch', 'repaired'))")
     conn.executemany("UPDATE plate SET cross_check = ? WHERE plate_id = ?", [(c, p) for p, c in checks])
     _add_columns(conn, "coordinate", {"repair": "TEXT", "repaired_lat": "REAL", "repaired_lon": "REAL"})
+
+
+def _image_local(conn: sqlite3.Connection) -> None:
+    """Re-create the image table with its v15 CHECKs (source 'local', cache_code may be NULL),
+    keeping every row and its image_id. The other tables refer to image by name, so the new
+    table is built beside it and renamed with foreign keys off."""
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'image'").fetchone():
+        return
+    ddl = re.search(r"CREATE TABLE IF NOT EXISTS image \(.*?\n\);", _schema(), re.S)[0]
+    cols = ", ".join(r[1] for r in conn.execute("PRAGMA table_info(image)"))
+    for (view,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'view'").fetchall():
+        conn.execute(f"DROP VIEW {view}")
+    conn.commit()
+    conn.execute("PRAGMA foreign_keys = OFF")
+    try:
+        conn.execute(ddl.replace("CREATE TABLE IF NOT EXISTS image (", "CREATE TABLE image_v15 ("))
+        conn.execute(f"INSERT INTO image_v15 ({cols}) SELECT {cols} FROM image")
+        conn.execute("DROP TABLE image")
+        conn.execute("ALTER TABLE image_v15 RENAME TO image")
+        if conn.execute("PRAGMA foreign_key_check").fetchone():
+            raise RuntimeError("v15 migration: foreign key check failed")
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.execute("PRAGMA foreign_keys = ON")
 
 
 def connect(path: str | Path = DEFAULT_DB) -> sqlite3.Connection:

@@ -10,7 +10,9 @@ reviewer add rows or change and delete their own. The server only listens on 127
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
+import io
 import json
 import mimetypes
 import re
@@ -29,10 +31,12 @@ from urllib.parse import parse_qs, urlparse
 from . import export, places, visual_match
 from .db import DEFAULT_DB, connect
 from .parse_coords import parse_plate_text
+from .photos import folder_of
 from .places import distance_m
 from .sightings import ESTIMATE_HINT, generated_name, update_groups, warm_caches
 from .truth import (add_truth, bounds, delete_truth, evaluate, numbering, reading_order, renumber,
                     exact_position, partial_cross_check, unknown_chars, update_truth)
+from .vlm import load_image
 
 CONFIDENCE_RANK = {"high": 0, "medium": 1, "low": 2}
 # worst first: an image shows the lowest pixel class of its plates
@@ -131,7 +135,8 @@ def list_images(conn: sqlite3.Connection, reviewer: str | None = None) -> list[d
         truths.setdefault(t["image_id"], []).append(t["reviewer"])
     out, by_hash = [], {}
     for im in conn.execute(
-            """SELECT i.image_id, i.source, i.file_name, i.width, i.height, i.sha256, l.author, l.log_date
+            """SELECT i.image_id, i.source, i.file_name, i.width, i.height, i.sha256, i.local_path,
+                      i.cache_code, l.author, l.log_date
                FROM image i LEFT JOIN log_entry l USING (log_id)
                WHERE i.downloaded = 1 ORDER BY i.image_id"""):
         ex = latest.get(im["image_id"])
@@ -176,6 +181,7 @@ def list_images(conn: sqlite3.Connection, reviewer: str | None = None) -> list[d
             continue
         out.append({
             "image_id": im["image_id"], "source": im["source"], "file_name": im["file_name"],
+            "folder": folder_of(im["local_path"], im["cache_code"]),
             "author": im["author"], "log_date": im["log_date"],
             "status": ex["status"] if ex else None, "plates": len(ps),
             "confidence": min((p["detect_confidence"] for p in ps if p["detect_confidence"]),
@@ -313,7 +319,7 @@ def _boxes(raw: dict) -> list[tuple[list, list]]:
 def image_detail(conn: sqlite3.Connection, image_id: int) -> dict:
     im = conn.execute(
         """SELECT i.image_id, i.source, i.file_name, i.url, i.width, i.height, i.local_path,
-                  l.author, l.log_date, l.log_type, l.text AS log_text
+                  i.cache_code, l.author, l.log_date, l.log_type, l.text AS log_text
            FROM image i LEFT JOIN log_entry l USING (log_id) WHERE i.image_id = ?""", (image_id,)).fetchone()
     if im is None:
         raise KeyError(image_id)
@@ -381,7 +387,9 @@ def image_detail(conn: sqlite3.Connection, image_id: int) -> dict:
     for t in truth:
         by_reviewer.setdefault(t["reviewer"], []).append(t)
     checks = {who: numbering(rows) for who, rows in by_reviewer.items()}
-    return {"image": {k: im[k] for k in im.keys() if k != "local_path"}, "extractions": extractions,
+    image = {k: im[k] for k in im.keys() if k != "local_path"}
+    image["folder"] = folder_of(im["local_path"], im["cache_code"])
+    return {"image": image, "extractions": extractions,
             "truth": truth, "duplicates": [i for i in same if i != image_id],
             "visual_matches": vmatches, "match_accept": visual_match.MATCH_ACCEPT,
             "templates": [t for t in templates.values() if t["image_id"] in same],
@@ -584,6 +592,18 @@ class MatchJob:
             self.state["running"] = False
 
 
+# formats browsers cannot show (phone photos): served as JPEG, upright like vlm.load_image,
+# so the stored plate coordinates fit
+BROWSER_UNREADABLE = {".heic", ".heif"}
+
+
+@functools.lru_cache(maxsize=16)
+def _as_jpeg(path: str, mtime: float) -> bytes:
+    buf = io.BytesIO()
+    load_image(path).save(buf, "JPEG", quality=92)
+    return buf.getvalue()
+
+
 def make_handler(db: Path):
     lock = threading.Lock()          # one writer at a time; SQLite connection per request
     matcher = MatchJob(db, lock)
@@ -678,6 +698,8 @@ def make_handler(db: Path):
             if not row or not row["local_path"] or not Path(row["local_path"]).is_file():
                 raise KeyError(image_id)
             p = Path(row["local_path"])
+            if p.suffix.lower() in BROWSER_UNREADABLE:
+                return self._send(HTTPStatus.OK, _as_jpeg(str(p), p.stat().st_mtime), "image/jpeg")
             self._send(HTTPStatus.OK, p.read_bytes(), mimetypes.guess_type(p.name)[0] or "image/jpeg")
 
         def do_POST(self):
