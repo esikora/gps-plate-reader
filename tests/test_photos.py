@@ -94,7 +94,8 @@ def test_migration_from_v14(tmp_path):
     for (view,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'view'").fetchall():
         conn.execute(f"DROP VIEW {view}")
     conn.execute(V14_IMAGE)
-    conn.execute("INSERT INTO image_v14 SELECT * FROM image")
+    cols = ", ".join(r[1] for r in conn.execute("PRAGMA table_info(image_v14)"))
+    conn.execute(f"INSERT INTO image_v14 SELECT {cols} FROM image")
     conn.execute("DROP TABLE image")
     conn.execute("ALTER TABLE image_v14 RENAME TO image")
     conn.execute("PRAGMA user_version = 14")

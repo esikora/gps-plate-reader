@@ -20,6 +20,7 @@ dependencies = [
 [project.scripts]
 import-gpx = "gps_plate_reader.gpx_import:main"
 import-photos = "gps_plate_reader.photos:main"
+export-photos = "gps_plate_reader.tags:main"
 parse-coords = "gps_plate_reader.parse_coords:main"
 extract-plates = "gps_plate_reader.extract:main"
 reparse-plates = "gps_plate_reader.extract:reparse_main"

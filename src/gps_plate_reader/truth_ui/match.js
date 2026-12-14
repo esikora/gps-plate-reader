@@ -1,7 +1,7 @@
 "use strict";
 // Visual matching (visual_match.py) in the Details view: matches and templates of the open
 // photo in the overlay, a side-by-side comparison with the matched points, confirm/reject,
-// and drawing a new template. Uses $, api, esc, el, px, toSvg, inImage, state, status,
+// and drawing a new template. Uses $, api, esc, el, px, toImage, toView, inImage, state, status,
 // reviewer, setViewBox, loadList and showOnMap/mapStale from app.js and map.js.
 
 const mstate = {drawing: false, start: null, box: null, polling: null, hover: null};
@@ -46,12 +46,12 @@ const normBox = ([x0, y0, x1, y1]) => [Math.min(x0, x1), Math.min(y0, y1), Math.
 function templatePointer(e, phase) {
   if (!mstate.drawing) return false;
   if (phase === "down") {
-    const p = inImage(toSvg(e));
+    const p = inImage(toImage(e));
     mstate.start = p;
     mstate.box = [...p, ...p];
     $("#svg").setPointerCapture(e.pointerId);
   } else if (phase === "move" && mstate.start) {
-    mstate.box = [...mstate.start, ...inImage(toSvg(e))];
+    mstate.box = [...mstate.start, ...inImage(toImage(e))];
     drawOverlay();
   } else if (phase === "up" && mstate.start) {
     mstate.start = null;
@@ -221,7 +221,8 @@ $("#vmatches").addEventListener("submit", (e) => {
 function zoomTo(rp) {
   const m = state.detail.visual_matches.find((x) => x.reference_point_id === rp);
   if (!m?.quad) return;
-  const xs = m.quad.map((p) => p[0]), ys = m.quad.map((p) => p[1]);
+  const q = m.quad.map((p) => toView(p[0], p[1]));
+  const xs = q.map((p) => p[0]), ys = q.map((p) => p[1]);
   const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys);
   state.vb = {x: Math.min(...xs) - w * 0.4, y: Math.min(...ys) - h * 0.4, w: w * 1.8, h: h * 1.8};
   setViewBox();
@@ -310,7 +311,7 @@ function renderPlateMatching(rp) {
   const c = rp.matches;
   const seen = c.accepted + c.confirmed;
   if (!rp.templates.length && !seen && !c.candidate && !c.rejected) {
-    box.innerHTML = `<span class="muted">Visual matching: no templates. Draw one on a photo of this plate ("+ match template" in the photo bar).</span>`;
+    box.innerHTML = `<span class="muted">Visual matching: no templates. Draw one on a photo of this plate ("+ match template" above the photo).</span>`;
     return;
   }
   box.innerHTML = `<b>Visual matching</b>: ${seen} photo${seen === 1 ? "" : "s"} recognised

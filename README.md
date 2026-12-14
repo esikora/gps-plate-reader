@@ -42,6 +42,10 @@ photos show such plates.
   a ground-truth form, a tree by physical plate, and a map of all plates.
 - **Recognition by look:** a plate whose coordinates are unreadable or gone (a stolen
   disc) can still be found in photos by image matching against a template.
+- **QR codes** on the plates are decoded (OpenCV, no model): usually the provider's web
+  page, sometimes the page of the plate itself; shown with the plate and exported.
+- **Tags** on photos, typed by you (e.g. who is on a photo): filter by them and copy the
+  tagged photos into a folder, e.g. for a collage.
 - **Export** as CSV and GPX: one row and one waypoint per physical plate.
 - **Reproducible:** prompts, model answers, settings and timings are stored with every
   run; parser improvements are applied to stored answers without running the model again.
@@ -93,6 +97,16 @@ stored in a photo is kept as a check: readings near it count as plausible, readi
 from it are flagged, and a photo whose plate can't be read joins the plate next to it. It
 never replaces the position printed on the plate.
 
+**Tags (optional).** In the photo details on the review page, type a tag above the photo
+(e.g. the team or person on it) and press Enter; × removes it. "Tags" at the top lists
+only photos with any of the ticked tags. To copy the tagged photos into a folder (e.g. for
+a collage; `--jpeg` converts HEIC):
+
+    uv run export-photos --tag Team_AKF --tag <name> --to data/collage-<name> --jpeg
+
+Photos with any of the given tags are copied; photos turned on the review page are
+written turned (as JPEG).
+
 **2. Fetch the place data (once)**
 
     uv run fetch-geodata               # German state outlines and place names, ~11 MB
@@ -140,6 +154,7 @@ one waypoint per plate with a position (green flag: confirmed).
 | `reparse-plates` | Parse the stored readings again after a parser update (no model) and regroup |
 | `gps-plate-reader` | Start the review page with map (local only, port 8765) |
 | `export-plates` | Write the result as CSV and GPX |
+| `export-photos` | Copy the photos with any of the given tags into a folder |
 | `match-plates` | Find a plate in photos by its look (templates, run, list) |
 | `ground-truth` | Record what a plate really says, score the readings (`add`, `list`, `evaluate`, …) |
 | `pixel-quality` | Measure how much detail each plate has in its photo |
@@ -160,20 +175,31 @@ Two views, switched at the top or with `m`:
   place names, conflicting readings, single unverified readings, low confidence, no
   coordinates). Filters for digit-repair hints, low pixel quality and visual matches.
   "By physical plate" shows a tree: one group per plate with its photos ("− all" / "+ all"
-  fold every group). Copies of the same file appear once (×2).
+  fold every group). Copies of the same file appear once (×2). "Folder" and "Tags" limit
+  the list to a folder or to photos with any of the ticked tags.
+- **Photo header** (folds away with the title, remembered): file, where the plates in the
+  photo are (links to Apple Maps and Google Maps), photo GPS, QR codes, log text.
+- **Tool line** above the photo: tags (type and press Enter to add one, × removes it),
+  ⟲ / ⟳ to turn a photo shown the wrong way round (phones held flat over a plate often
+  store the wrong orientation; the turn is kept for next time and used by
+  `export-photos`), "all plates" (outlines of all plates or only the selected one),
+  "+ match template".
 - **Photo** with the detected plates (box, corners, numbers in reading order). Wheel to
   zoom, drag to pan. The bar below the photo sets its height.
 - **Model runs** below the photo: each reading with its coordinates, checks, repair hints
   and pixel quality, and the visual matches of the photo (confirm or reject). For a photo
   with a GPS position (own phone photos): where it was taken, how exact, and how far that
-  is from each plate in the photo, and each reading's distance to it.
+  is from each plate in the photo, and each reading's distance to it. QR codes found in
+  the photo, with the plate they lie on.
 - **Ground truth** on the right: what the plate really says. Type the text as printed
   (`?` for an illegible character, `[8?]` for a probable one); the page shows at once what
   the parser makes of it. Draw the true corners if the detection is off. `g` folds the
   column.
 - **Physical plates:** "edit" changes a plate's name, official data, status, official
-  coordinates and notes, lists its match templates, and creates new plates. "Regroup"
-  links all readings to plates again.
+  coordinates and notes, lists its match templates, and creates new plates. Official
+  coordinates can be pasted as published, e.g. UTM `32U 675740,70 5405454,80`: the
+  conversion to decimal degrees is shown while you type and stored with the text.
+  "Regroup" links all readings to plates again.
 - **"+ match template":** draw a rectangle around a plate and its surroundings, choose the
   plate: all photos are searched for it in the background.
 - Keys: `j` / `k` next / previous photo, `g` fold ground truth, `m` switch view.
@@ -181,10 +207,11 @@ Two views, switched at the top or with `m`:
 
 **Map**
 - Every physical plate at its position, coloured by status (black ring: a station of the
-  cache), with a filterable list and CSV/GPX download of what is shown.
+  cache), with a filterable list and CSV/GPX download of what is shown. A plate without
+  photos yet is shown at its official position, else at its cache waypoint.
 - Selecting a plate shows its single readings, the cache station, the official position
-  and the GPS positions of its photos; the popup opens its photos in Details or its edit
-  dialog.
+  and the GPS positions of its photos; the popup links the position to Apple Maps and
+  Google Maps, shows its QR codes and opens its photos in Details or its edit dialog.
 
 The map loads [Leaflet](https://leafletjs.com) and the OpenStreetMap tiles from the
 internet; Details works offline.

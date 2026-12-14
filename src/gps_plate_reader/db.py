@@ -7,7 +7,7 @@ import sqlite3
 from importlib import resources
 from pathlib import Path
 
-SCHEMA_VERSION = 16
+SCHEMA_VERSION = 19
 DEFAULT_DB = Path("data/plates.sqlite")
 
 # Steps run before schema.sql is (re)applied, keyed by the version they upgrade from.
@@ -91,13 +91,21 @@ MIGRATIONS = {
     14: lambda conn: _image_local(conn),
     # v15 -> v16: plate.link_method 'photo' (linked by the photo's GPS position)
     15: lambda conn: _link_method_photo(conn),
+    # v16 -> v17: image_tag, qr_scan, qr_code (new tables only, created by schema.sql)
+    # v17 -> v18: image.rotation (turn for viewing)
+    17: lambda conn: _add_columns(conn, "image", {
+        "rotation": "INTEGER NOT NULL DEFAULT 0 CHECK (rotation IN (0, 90, 180, 270))"}),
+    # v18 -> v19: reference_point.official_text (official coordinates as published, e.g. UTM)
+    18: lambda conn: _add_columns(conn, "reference_point", {"official_text": "TEXT"}),
 }
 
 
 def _add_columns(conn: sqlite3.Connection, table: str, columns: dict[str, str]) -> None:
     """Add the columns that are missing (an earlier step may have re-created the table from
-    the current schema.sql already)."""
+    the current schema.sql already; a missing table is created in full by schema.sql)."""
     have = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+    if not have:
+        return
     for name, decl in columns.items():
         if name not in have:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")

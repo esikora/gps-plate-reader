@@ -34,6 +34,10 @@
   <label title="only the photos of one folder: data/images/<GC code>/ (downloaded) or a folder of own photos (import-photos)">Folder
     <select id="folder"><option value="">all</option></select>
   </label>
+  <details id="tagpick" class="tagpick" title="only the photos with any of the ticked tags (tags are set in the image details)">
+    <summary>Tags: <span id="tagpick-label">all</span></summary>
+    <div id="tag-options"></div>
+  </details>
   <label title="group the list by physical plate (an image with several plates appears under each)"><input type="checkbox" id="group"> by physical plate</label>
   <label>Image <input id="goto" type="number" min="1" placeholder="id"></label>
   </span>
@@ -58,20 +62,29 @@
 
   <section id="detail" hidden>
     <div id="detail-head">
-      <h2 id="title"></h2>
+      <h2 class="fold-head"><button type="button" id="head-fold" aria-expanded="true" aria-controls="meta"
+          title="fold or unfold the photo details (file, GPS, plate locations, QR codes, log text)"><span class="twisty">▾</span> <span id="title"></span></button></h2>
       <div class="nav-buttons">
         <button id="prev" title="previous in list (k)">‹ prev</button>
         <button id="next" title="next in list (j)">next ›</button>
       </div>
     </div>
     <div id="meta"></div>
+    <div id="photo-tools">
+      <span id="tags-edit"></span>
+      <span class="tool-group"><button type="button" id="rotate-left" title="turn the photo a quarter to the left (kept for next time; the readings and outlines stay as they are)">⟲</button><button type="button" id="rotate-right" title="turn the photo a quarter to the right (kept for next time)">⟳</button></span>
+      <label class="tool-group" title="show the outlines of all plates, not only the selected one"><input type="checkbox" id="show-all" checked> all plates</label>
+      <button type="button" id="template-draw" class="tool-group" title="draw a rectangle around a plate (or what is left of it) to find it in the other photos by its look">+ match template</button>
+    </div>
 
     <div id="viewer" tabindex="0" aria-label="Image; wheel to zoom, drag to pan, double-click to reset">
       <svg id="svg" xmlns="http://www.w3.org/2000/svg">
-        <image id="photo"></image>
-        <g id="overlay"></g>
+        <g id="turn">
+          <image id="photo"></image>
+          <g id="overlay"></g>
+        </g>
       </svg>
-      <div id="viewer-help"><span id="mode-help">wheel: zoom · drag: pan · double-click: fit</span> · <label><input type="checkbox" id="show-all" checked> all plates</label> · <button type="button" id="template-draw" title="draw a rectangle around a plate (or what is left of it) to find it in the other photos by its look">+ match template</button></div>
+      <div id="viewer-help"><span id="mode-help">wheel: zoom · drag: pan · double-click: fit</span></div>
     </div>
 
     <div id="split" role="separator" aria-orientation="horizontal" aria-label="photo height" tabindex="0"
@@ -219,6 +232,9 @@
     <label>Operator <small>(agency, e.g. GeoSN)</small> <input name="operator"></label>
     <fieldset>
       <legend>Official coordinates <small>(only from an official source)</small></legend>
+      <label>As published <small>(UTM, or degrees and minutes; leave empty for decimal degrees)</small>
+        <input name="official_text" placeholder="32U 675740,70 5405454,80" autocomplete="off"></label>
+      <div id="official-preview" class="muted" aria-live="polite"></div>
       <div class="grid">
         <label>Latitude (decimal °) <input name="official_lat" inputmode="decimal"></label>
         <label>Longitude (decimal °) <input name="official_lon" inputmode="decimal"></label>

@@ -56,5 +56,5 @@ context and working rules. Update the documents when the design, schema or findi
   writes a BOM; avoid it for repository files.
 
 ## Current state (Nov 2026)
-Schema v16, prompt p4 (`ALGO_VERSION` 0.1.0-p4), main model `qwen3.5:35b-a3b`. Open tasks:
+Schema v19, prompt p4 (`ALGO_VERSION` 0.1.0-p4), main model `qwen3.5:35b-a3b`. Open tasks:
 `BACKLOG.md`.

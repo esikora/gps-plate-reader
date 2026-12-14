@@ -55,13 +55,18 @@ main { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr)
 /* detail: header, photo fixed; below them the readings and the form scroll separately */
 #detail { display: flex; flex-direction: column; overflow: hidden; padding: 10px 16px 0; min-height: 0; }
 #detail[hidden] { display: none; }
-#detail-head, #meta, #viewer { flex: 0 0 auto; }
+#detail-head, #meta, #photo-tools, #viewer { flex: 0 0 auto; }
 #meta { max-height: 22vh; overflow: auto; }
 #empty { color: var(--muted); }
 #detail-head { display: flex; align-items: baseline; gap: 16px; }
 #detail-head h2 { margin: 0; font-size: 18px; }
 .nav-buttons { margin-left: auto; display: flex; gap: 6px; }
-#meta { color: var(--muted); font-size: 13px; margin: 4px 0 8px; }
+#meta { color: var(--muted); font-size: 13px; margin: 4px 0 0; }
+#meta[hidden] { display: none; }
+#detail-head h2.fold-head button { font-size: 18px; }
+#photo-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 13px; color: var(--muted); margin: 4px 0 8px; }
+#photo-tools button { font-size: 12px; padding: 0 6px; }
+#photo-tools .tool-group button + button { margin-left: 2px; }
 #meta details { margin-top: 4px; }
 #meta pre { white-space: pre-wrap; max-height: 160px; overflow: auto; color: var(--text); }
 
@@ -229,7 +234,15 @@ body.view-map .details-only, body.view-map main { display: none; }
 #map-legend .wp { background: #777; border-radius: 1px; width: 8px; height: 8px; }
 #map-legend .reading { background: #2f6fb3; width: 7px; height: 7px; }
 #map-legend .photo { background: #c2410c; width: 7px; height: 7px; }
-.photo-gps { margin-top: 2px; }
+.photo-gps, .qr-codes, .plate-loc { margin-top: 2px; }
+.qr-codes a { word-break: break-all; }
+.chip.tag { background: #e8eefc; color: #1e3a8a; }
+.chip.qr { background: #eee; color: #333; }
+.tag-del { border: 0; background: none; padding: 0 0 0 3px; cursor: pointer; color: inherit; font-size: 12px; }
+.tagpick { display: inline-block; position: relative; }
+.tagpick summary { cursor: pointer; }
+.tagpick > div { position: absolute; z-index: 1000; background: var(--panel); border: 1px solid var(--line); padding: 4px 8px; min-width: 160px; }
+.tagpick label { display: block; white-space: nowrap; }
 /* Leaflet popups stay light in dark mode */
 .leaflet-popup-content { color: #1d1d1b; font: 13px/1.4 system-ui, sans-serif; margin: 8px 12px; }
 .leaflet-popup-content h4 { margin: 0 0 4px; font-size: 14px; }

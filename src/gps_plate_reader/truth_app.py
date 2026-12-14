@@ -28,9 +28,9 @@ from importlib import resources
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import exif, export, places, visual_match
+from . import exif, export, places, qr, tags, visual_match
 from .db import DEFAULT_DB, connect
-from .parse_coords import parse_plate_text
+from .parse_coords import make_utm, parse_plate_text
 from .photos import folder_of
 from .places import distance_m
 from .sightings import (ESTIMATE_HINT, PHOTO_FAR_M, generated_name, photo_limit_m, update_groups,
@@ -147,6 +147,8 @@ def list_images(conn: sqlite3.Connection, reviewer: str | None = None) -> list[d
         matches.setdefault(m["image_id"], []).append(
             {"reference_point_id": m["reference_point_id"], "name": m["name"], "inliers": m["inliers"],
              "status": visual_match.status(m["verdict"], m["inliers"])})
+    image_tags = tags.tags_by_image(conn)
+    with_qr = {r[0] for r in conn.execute("SELECT DISTINCT image_id FROM qr_code")}
     truths: dict[int, list] = {}
     for t in conn.execute("SELECT image_id, reviewer FROM ground_truth"):
         truths.setdefault(t["image_id"], []).append(t["reviewer"])
@@ -197,6 +199,7 @@ def list_images(conn: sqlite3.Connection, reviewer: str | None = None) -> list[d
             first["status"] = first["status"] or (ex["status"] if ex else None)
             first["physical"] = sorted(set(first["physical"]) | {p["reference_point_id"] for p in ps
                                                                   if p["reference_point_id"]} | seen_by_match)
+            first["tags"] = sorted(set(first["tags"]) | set(image_tags.get(im["image_id"], [])), key=str.casefold)
             continue
         out.append({
             "image_id": im["image_id"], "source": im["source"], "file_name": im["file_name"],
@@ -214,6 +217,8 @@ def list_images(conn: sqlite3.Connection, reviewer: str | None = None) -> list[d
             "pixel": min((p["pixel_class"] for p in ps if p["pixel_class"]), key=PIXEL_RANK.get, default=None),
             "physical": sorted({p["reference_point_id"] for p in ps if p["reference_point_id"]} | seen_by_match),
             "matches": ms,
+            "tags": image_tags.get(im["image_id"], []),
+            "qr": im["image_id"] in with_qr,
         })
         if im["sha256"]:
             by_hash[im["sha256"]] = out[-1]
@@ -245,7 +250,28 @@ def physical_plates(conn) -> dict[int, dict]:
 
 
 RP_EDITABLE = ("name", "official_name", "city", "operator", "status", "notes",
-               "official_lat", "official_lon", "official_system", "official_source")
+               "official_lat", "official_lon", "official_system", "official_source", "official_text")
+# UTM with the zone number only, as agencies often publish it: "32 675740,70 5405454,80",
+# "UTM32 675740.7 5405454.8" (the plate parser wants a band letter or labels)
+_SEP = r"(?:[ \t]*[,;/][ \t]*|[ \t]+)"
+_BARE_UTM_RE = re.compile(rf"^[ \t]*(?:UTM[ \t]*)?(\d{{1,2}}){_SEP}(\d[\d.,]*\d)(?:[ \t]*(?:E|O|Ost|East))?{_SEP}"
+                          rf"(\d[\d.,]*\d)(?:[ \t]*(?:N|Nord|North))?[ \t]*$", re.I)
+
+
+def official_position(text: str, system: str | None = None) -> dict:
+    """Official coordinates as published (UTM, degrees and minutes, …) converted to decimal
+    degrees with the plate parser; ValueError if the text holds no single position."""
+    text = (text or "").strip()
+    if not text:
+        raise ValueError("no coordinates given")
+    pc = parse_plate_text(text, system).best
+    if pc is None and (m := _BARE_UTM_RE.match(text)):
+        pc = make_utm(m[1], None, m[2], m[3], system, text)
+        if not pc.valid:
+            raise ValueError("UTM: " + "; ".join(pc.errors))
+    if pc is None or not pc.valid:
+        raise ValueError("not understood: e.g. 32U 675740,70 5405454,80 or 48° 46,6352' N 11° 23,5294' E")
+    return {"format": pc.format, "lat": pc.lat, "lon": pc.lon, "epsg": pc.epsg, "warnings": pc.warnings}
 RP_STATUS = ("active", "damaged", "removed", "unknown")
 _EDITED_RE = re.compile(r"\n*\(edited by [^\n]*\)\s*$")
 
@@ -267,6 +293,7 @@ def reference_point_detail(conn, rp_id: int) -> dict:
     for m in conn.execute("SELECT verdict, inliers FROM visual_match WHERE reference_point_id = ?", (rp_id,)):
         counts[visual_match.status(m["verdict"], m["inliers"])] += 1
     out["matches"] = counts
+    out["qr_codes"] = qr.codes_by_reference_point(conn).get(rp_id, [])
     return out
 
 
@@ -274,6 +301,10 @@ def _checked_values(old: dict, body: dict) -> dict:
     """The editable fields of `body`, cleaned and checked against the plate as it is (`old`)."""
     v = {k: (body[k].strip() if isinstance(body[k], str) else body[k]) or None
          for k in RP_EDITABLE if k in body}
+    if v.get("official_text"):                   # as published: decides the decimal values
+        system = v.get("official_system") if "official_system" in v else old.get("official_system")
+        pos = official_position(v["official_text"], system)
+        v["official_lat"], v["official_lon"] = pos["lat"], pos["lon"]
     for k in ("official_lat", "official_lon"):
         if v.get(k) is not None:
             try:
@@ -342,6 +373,19 @@ def update_reference_point(conn, rp_id: int, body: dict) -> dict:
     return reference_point(conn, rp_id)
 
 
+def set_rotation(conn, image_id: int, rotation) -> int:
+    """Turn for viewing (degrees clockwise), for the image and all copies of its file."""
+    rotation = int(rotation) % 360
+    if rotation not in (0, 90, 180, 270):
+        raise ValueError("rotation must be 0, 90, 180 or 270")
+    n = conn.execute("""UPDATE image SET rotation = ? WHERE image_id = ? OR (sha256 IS NOT NULL AND sha256 =
+                            (SELECT sha256 FROM image WHERE image_id = ?))""", (rotation, image_id, image_id)).rowcount
+    if not n:
+        raise KeyError(image_id)
+    conn.commit()
+    return rotation
+
+
 def _boxes(raw: dict) -> list[tuple[list, list]]:
     """(box_px, corners_px) per plate as sent to the reader (first crop per plate)."""
     seen, out = set(), []
@@ -356,7 +400,7 @@ def _boxes(raw: dict) -> list[tuple[list, list]]:
 def image_detail(conn: sqlite3.Connection, image_id: int) -> dict:
     im = conn.execute(
         """SELECT i.image_id, i.source, i.file_name, i.url, i.width, i.height, i.local_path,
-                  i.cache_code, l.author, l.log_date, l.log_type, l.text AS log_text
+                  i.cache_code, i.rotation, l.author, l.log_date, l.log_type, l.text AS log_text
            FROM image i LEFT JOIN log_entry l USING (log_id) WHERE i.image_id = ?""", (image_id,)).fetchone()
     if im is None:
         raise KeyError(image_id)
@@ -426,6 +470,19 @@ def image_detail(conn: sqlite3.Connection, image_id: int) -> dict:
     checks = {who: numbering(rows) for who, rows in by_reviewer.items()}
     image = {k: im[k] for k in im.keys() if k != "local_path"}
     image["folder"] = folder_of(im["local_path"], im["cache_code"])
+    image["tags"] = sorted({t for i in same for t in tags.tags_by_image(conn).get(i, [])}, key=str.casefold)
+    image["qr_codes"] = qr.codes_of_image(conn, image_id)
+    on_plate = qr.plate_codes(conn, same)
+    for ex in extractions:
+        for p in ex["plates"]:
+            p["qr_codes"] = on_plate.get(p["plate_id"], [])
+    # where the plates in the photo are: physical plates of its readings and accepted visual matches
+    shown = {p["reference_point"]["reference_point_id"] for ex in extractions for p in ex["plates"] if p["reference_point"]}
+    shown |= {m["reference_point_id"] for m in vmatches if m["status"] in ("accepted", "confirmed")}
+    image["plate_locations"] = sorted(
+        ({"reference_point_id": r, "name": rps[r]["name"], "lat": rps[r]["est_lat"], "lon": rps[r]["est_lon"],
+          "est_status": rps[r]["est_status"]} for r in shown if r in rps and rps[r]["est_lat"] is not None),
+        key=lambda x: x["name"])
     photo = exif.photo_positions_of(conn, image_id)
     image["photo_position"] = asdict(photo) if photo else None
     if photo:                     # how far the phone was off at each physical plate in the photo
@@ -717,8 +774,13 @@ def make_handler(db: Path):
                 return self._send(HTTPStatus.OK, body, ctype + ("; charset=utf-8" if ctype.startswith("text") or ctype.endswith("javascript") else ""))
             if path == "/api/images":
                 return self._run(lambda c: self._json({"images": list_images(c, q.get("reviewer")),
-                                                       "physical": physical_plates(c),
+                                                       "physical": physical_plates(c), "tags": tags.all_tags(c),
                                                        "flags": {k: v[1] for k, v in FLAGS.items()}}))
+            if path == "/api/official-position":
+                try:
+                    return self._json(official_position(q.get("text", ""), q.get("system") or None))
+                except ValueError as e:
+                    return self._error(HTTPStatus.BAD_REQUEST, str(e))
             if path == "/api/status":
                 return self._json({"code_changed": code_changes()})
             if path == "/api/reference-points":
@@ -777,6 +839,12 @@ def make_handler(db: Path):
                 b = self._body()
                 return self._run(lambda c: self._json(matcher.start(int(b["reference_point_id"]),
                                                                     reference_point(c, int(b["reference_point_id"]))["name"])))
+            if m := re.fullmatch(r"/api/images/(\d+)/rotation", path):
+                b = self._body()
+                return self._run(lambda c: self._json({"rotation": set_rotation(c, int(m[1]), b.get("rotation"))}))
+            if m := re.fullmatch(r"/api/images/(\d+)/tags", path):
+                b = self._body()
+                return self._run(lambda c: self._json({"tag": tags.add(c, int(m[1]), b.get("tag", ""), b.get("reviewer"))}))
             if path == "/api/renumber":
                 return self._run(lambda c: self._json({"changes": renumber_image(c, self._body())}))
             if path == "/api/parse":
@@ -790,6 +858,8 @@ def make_handler(db: Path):
             if m := re.fullmatch(r"/api/truth/(\d+)", url.path):
                 return self._run(lambda c: (remove_truth(c, int(m[1]), q.get("reviewer", "")),
                                             self._json({"deleted": int(m[1])})))
+            if m := re.fullmatch(r"/api/images/(\d+)/tags", url.path):
+                return self._run(lambda c: (tags.remove(c, int(m[1]), q.get("tag", "")), self._json({"ok": True})))
             if m := re.fullmatch(r"/api/match-templates/(\d+)", url.path):
                 if not q.get("reviewer", "").strip():
                     return self._error(HTTPStatus.BAD_REQUEST, "reviewer name missing")

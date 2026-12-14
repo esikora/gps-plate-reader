@@ -69,11 +69,43 @@ CREATE TABLE IF NOT EXISTS image (
     -- processing summary (details live in extraction / plate)
     contains_plate   INTEGER CHECK (contains_plate IN (0, 1)),   -- NULL = unknown
     extraction_done  INTEGER NOT NULL DEFAULT 0 CHECK (extraction_done IN (0, 1)),
+    -- turn for viewing, degrees clockwise, set on the review page (phones held flat over a
+    -- plate often store the wrong orientation). Display only: stored pixel coordinates stay
+    -- in the upright photo as loaded (EXIF orientation applied); export-photos applies it.
+    rotation         INTEGER NOT NULL DEFAULT 0 CHECK (rotation IN (0, 90, 180, 270)),
     CHECK ((source = 'log') = (log_id IS NOT NULL)),
     CHECK ((source = 'local') = (cache_code IS NULL))
 );
 CREATE INDEX IF NOT EXISTS ix_image_log ON image(log_id);
 CREATE INDEX IF NOT EXISTS ix_image_todo ON image(downloaded, extraction_done);
+
+-- Free tags on images, typed by the reviewer (tags.py; e.g. who is on a photo). Nothing
+-- predefined; the review page filters by them, export-photos copies tagged photos.
+CREATE TABLE IF NOT EXISTS image_tag (
+    image_id    INTEGER NOT NULL REFERENCES image(image_id) ON DELETE CASCADE,
+    tag         TEXT NOT NULL,
+    added_at    TEXT,
+    added_by    TEXT,
+    PRIMARY KEY (image_id, tag)
+);
+CREATE INDEX IF NOT EXISTS ix_image_tag_tag ON image_tag(tag COLLATE NOCASE);
+
+-- QR codes found in a photo (qr.py, OpenCV; no model). Usually the provider's web page,
+-- sometimes the page of the plate itself. Which plate one belongs to is derived from the
+-- plate outlines when shown. qr_scan records which photos were searched.
+CREATE TABLE IF NOT EXISTS qr_scan (
+    image_id    INTEGER PRIMARY KEY REFERENCES image(image_id) ON DELETE CASCADE,
+    version     INTEGER NOT NULL,                -- qr.QR_VERSION: scan again when it changes
+    scanned_at  TEXT NOT NULL,
+    found       INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS qr_code (
+    qr_id       INTEGER PRIMARY KEY,
+    image_id    INTEGER NOT NULL REFERENCES image(image_id) ON DELETE CASCADE,
+    text        TEXT NOT NULL,                   -- decoded content, e.g. a URL
+    polygon     TEXT,                            -- JSON [[x,y],...] corners, pixels of the upright photo
+    UNIQUE (image_id, text)
+);
 
 -- ---------------------------------------------------------------------------
 -- Reference points (the physical plaques)
@@ -97,6 +129,9 @@ CREATE TABLE IF NOT EXISTS reference_point (
     official_lat        REAL,
     official_lon        REAL,
     official_system     TEXT,                    -- e.g. ETRS89
+    -- as published when not in decimal degrees, e.g. '32U 675740,70 5405454,80' (UTM);
+    -- official_lat/lon are converted from it (truth_app.official_position)
+    official_text       TEXT,
     official_source     TEXT,                    -- URL / document reference
     notes               TEXT,
     origin              TEXT NOT NULL DEFAULT 'listing' CHECK (origin IN ('listing', 'discovered')),

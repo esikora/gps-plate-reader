@@ -57,6 +57,14 @@ flowchart TD
   with `import-photos` usually do carry one: `exif.py` stores it as a check (plausibility,
   tie-break, linking; never in the estimate):
   [physical-plates.md](docs/physical-plates.md#photo-positions-exif-gps).
+- **QR codes** (`qr.py`): OpenCV's ArUco-based QR detector at full and half size, no
+  model. `import-photos`, `download-images` and `reparse-plates` scan photos not scanned
+  with the current `QR_VERSION` (all 519 photos: about 80 s once). 38 photos carry codes,
+  22 different texts: mostly the provider's page (state survey offices, districts,
+  cities), the Bavarian plate its own page (`ldbv.bayern.de/service/qrcode/005.html`);
+  Saxon plates often carry two or three (state, district, city). A code belongs to the
+  plate whose outline holds its centre; the codes are shown, exported (CSV column
+  `qr_codes`, GPX `<link>`) and not used by any check.
 - `import-photos <folder>` registers own photos (image `source` `local`, no cache, no log,
   URL `local:<folder>/<file>`); they are read in place. The review page lists every image
   under the name of the folder its file lies in (`photos.folder_of`), so the folder filter
@@ -119,6 +127,10 @@ plate, 15–39 waits for review; verdicts survive new runs:
 
 - `truth_app.py` is a stdlib HTTP server bound to 127.0.0.1; `truth_ui/` is plain JS and CSS
   without a build step (Leaflet 1.9.4 from unpkg with SRI hashes, for the map only).
+- The photo viewer is one SVG: photo and overlay sit in a group `#turn` carrying
+  `image.rotation`, so overlays use photo pixels whatever the turn. The view box and the
+  pointer are in the turned frame: `toImage()` maps a pointer to photo pixels, `toView()`
+  a photo point to the view (zooming to it); labels are turned back to stay upright.
 - "Regroup" runs `sightings.update_groups` with the code the server was started with. If
   the Python files changed since, the top bar says so: restart the server, then
   `uv run reparse-plates`. A regroup takes under a second once the server has filled its
@@ -142,6 +154,8 @@ Code layout (`src/gps_plate_reader/`):
 | `gpx_import.py`, `download.py`, `images.py` | GPX import, image download, image handling |
 | `photos.py` | `import-photos`: own photos from a local folder; the folder of an image |
 | `exif.py` | photo positions (EXIF GPS): read and store; used by `sightings.py` and the review page |
+| `qr.py` | QR codes in the photos (OpenCV): scan, store, which plate a code lies on |
+| `tags.py` | free tags on images; `export-photos` |
 | `vlm.py` | Ollama calls, prompts (`PROMPT_VERSION`), detection and reading |
 | `extract.py` | `extract-plates` / `reparse-plates`: runs, storage, per-plate assessment |
 | `parse_coords.py` | deterministic parsing, conversion and cross-check |

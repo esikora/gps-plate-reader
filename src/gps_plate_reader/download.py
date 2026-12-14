@@ -23,6 +23,7 @@ from pathlib import Path
 
 from PIL import Image as PILImage
 
+from . import qr
 from .db import DEFAULT_DB, connect
 from .exif import read_position, store_position
 from .images import full_size_url, url_file_name
@@ -87,6 +88,7 @@ def _save(conn: sqlite3.Connection, r: Result) -> None:
         (now, r.path.as_posix(), r.sha256, r.width, r.height, r.image_id),
     )
     store_position(conn, r.image_id, read_position(r.path))     # usually none: stripped on upload
+    qr.scan_image(conn, r.image_id, r.path)
     # Store the full-size URL / name if the recorded one was a thumbnail (unless the
     # full-size URL is already recorded for another row).
     conn.execute(

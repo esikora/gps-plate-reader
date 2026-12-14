@@ -293,3 +293,40 @@ def test_create_physical_plate_by_hand(server, db):
     assert any(p["name"] == "Socket X" and p["lat"] is None for p in plates)
     csv_text = _call(f"{server}/api/export.csv?status=none")[1].decode()
     assert "Socket X" in csv_text and "Gelnhausen" not in csv_text
+
+
+INGOLSTADT_UTM = (48.7772539, 11.3921578)       # 32U 675740,7 5405454,8 (the plate in IMG_0402)
+
+
+@pytest.mark.parametrize("text", ["32U 675740,70 5405454,80", "UTM 32U 675740.7 E 5405454.8 N",
+                                  "Zone 32 Ostwert 675740,7 Nordwert 5405454,8", "32 675740,70 5405454,80",
+                                  "UTM32 675740.7 5405454.8", "32 675740.7, 5405454.8"])
+def test_official_position_utm(text):
+    from gps_plate_reader.truth_app import official_position
+    p = official_position(text, "ETRS89")
+    assert p["format"] == "UTM" and p["epsg"] == 25832
+    assert abs(p["lat"] - INGOLSTADT_UTM[0]) < 1e-6 and abs(p["lon"] - INGOLSTADT_UTM[1]) < 1e-6
+
+
+def test_official_position_degrees_and_errors():
+    from gps_plate_reader.truth_app import official_position
+    assert official_position("48° 46,6352' N 11° 23,5294' E")["format"] == "DMM"
+    for bad in ("", "hello", "32 12 5405454,8", "61 675740 5405454"):
+        with pytest.raises(ValueError):
+            official_position(bad)
+
+
+def test_official_text_sets_the_decimal_values(server, db):
+    conn = connect(db)
+    rp_id = conn.execute("SELECT reference_point_id FROM reference_point WHERE origin = 'discovered'").fetchone()[0]
+    url = f"{server}/api/reference-points/{rp_id}"
+    rp = json.loads(_call(url, "POST", {"reviewer": "P", "official_text": "32U 675740,70 5405454,80",
+                                        "official_lat": "1", "official_lon": "2",       # ignored: the text decides
+                                        "official_system": "ETRS89", "official_source": "https://example.org"})[1])
+    assert rp["official_text"] == "32U 675740,70 5405454,80"
+    assert abs(rp["official_lat"] - INGOLSTADT_UTM[0]) < 1e-6 and abs(rp["official_lon"] - INGOLSTADT_UTM[1]) < 1e-6
+    status, body = _call(url, "POST", {"reviewer": "P", "official_text": "not a position"})
+    assert status == 400 and "not understood" in json.loads(body)["error"]
+    status, body = _call(f"{server}/api/official-position?text=32+675740,7+5405454,8")
+    assert status == 200 and json.loads(body)["format"] == "UTM"
+    assert _call(f"{server}/api/official-position?text=xyz")[0] == 400

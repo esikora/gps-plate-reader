@@ -28,6 +28,7 @@ from .exif import update_positions as update_photo_positions
 from .parse_coords import PlateResult, parse_plate_text
 from .photos import folder_of
 from .pixel_quality import update_plates as update_pixel_quality
+from .qr import update as update_qr_codes
 from .sightings import distance_m, update_groups
 from .truth import update_positions as update_truth_positions
 from .vlm import (
@@ -199,6 +200,9 @@ def reparse(conn: sqlite3.Connection, algo_version: str | None = None) -> list[t
     looked, found = update_photo_positions(conn)               # photos without one yet
     if found:
         print(f"photo positions (EXIF GPS): {found} new of {looked} photos looked at")
+    scanned, with_qr = update_qr_codes(conn, progress=lambda n, t: print(f"  QR scan {n}/{t}", flush=True))
+    if scanned:
+        print(f"QR codes: {with_qr} of {scanned} photos scanned have one")
     update_groups(conn)
     return changed
 

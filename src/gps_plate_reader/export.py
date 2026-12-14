@@ -19,15 +19,15 @@ import sqlite3
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from . import places, visual_match
+from . import places, qr, visual_match
 from .db import DEFAULT_DB, connect
 
 STATUSES = ("confirmed", "single", "conflict")
 CSV_COLUMNS = ("reference_point_id", "name", "est_status", "lat", "lon", "est_format", "est_source_text",
                "photos", "supporting_photos", "sightings", "reviewed", "origin", "waypoint",
-               "waypoint_m", "official_lat", "official_lon", "official_m", "official_source",
+               "waypoint_m", "official_lat", "official_lon", "official_text", "official_m", "official_source",
                "official_name", "city", "state", "operator", "status", "image_ids",
-               "matched_photos", "matched_image_ids")
+               "matched_photos", "matched_image_ids", "qr_codes")
 
 
 def distance_m(lat1, lon1, lat2, lon2) -> float | None:
@@ -53,6 +53,7 @@ def results(conn: sqlite3.Connection, statuses=None) -> list[dict]:
             "SELECT DISTINCT reference_point_id, image_id FROM plate WHERE reference_point_id IS NOT NULL ORDER BY image_id"):
         images.setdefault(rp, []).append(image_id)
     matched = visual_match.matched_images(conn)
+    qr_codes = qr.codes_by_reference_point(conn)
     out = []
     for r in rows:
         if statuses is not None and (r["est_status"] or "none") not in statuses:   # none: no position
@@ -69,6 +70,7 @@ def results(conn: sqlite3.Connection, statuses=None) -> list[dict]:
             "waypoint_m": None if wp_m is None else round(wp_m, 1),
             "official_lat": r["official_lat"], "official_lon": r["official_lon"],
             "official_m": None if off_m is None else round(off_m, 2),
+            "official_text": r["official_text"],
             "official_source": r["official_source"], "official_name": r["official_name"],
             "city": r["city"], "state": r["state"], "operator": r["operator"], "status": r["status"],
             "image_ids": images.get(r["reference_point_id"], []),
@@ -77,6 +79,7 @@ def results(conn: sqlite3.Connection, statuses=None) -> list[dict]:
                                   if i not in images.get(r["reference_point_id"], [])],
         })
         out[-1]["matched_photos"] = len(out[-1]["matched_image_ids"])
+        out[-1]["qr_codes"] = qr_codes.get(r["reference_point_id"], [])   # decoded on its photos
     return out
 
 
@@ -96,7 +99,7 @@ def to_csv(rows: list[dict]) -> str:
     w.writerow(CSV_COLUMNS)
     for r in rows:
         w.writerow(["" if r[k] is None else
-                    " ".join(map(str, r[k])) if k in ("image_ids", "matched_image_ids") else
+                    " ".join(map(str, r[k])) if k in ("image_ids", "matched_image_ids", "qr_codes") else
                     f"{r[k]:.7f}" if k in ("lat", "lon", "official_lat", "official_lon") else r[k]
                     for k in CSV_COLUMNS])
     return buf.getvalue()
@@ -116,6 +119,8 @@ def _description(r: dict) -> str:
         parts.append("images " + ", ".join(map(str, r["image_ids"])))
     if r["matched_photos"]:
         parts.append(f"{r['matched_photos']} more photo(s) recognised by image matching")
+    if r["qr_codes"]:
+        parts.append("QR code: " + " ".join(r["qr_codes"]))
     return "; ".join(parts)
 
 
@@ -131,6 +136,10 @@ def to_gpx(rows: list[dict]) -> str:
         wpt = ET.SubElement(gpx, f"{{{ns}}}wpt", lat=f"{r['lat']:.7f}", lon=f"{r['lon']:.7f}")
         ET.SubElement(wpt, f"{{{ns}}}name").text = r["name"]
         ET.SubElement(wpt, f"{{{ns}}}desc").text = _description(r)
+        for text in r["qr_codes"]:                     # web pages from the plate's QR code
+            if text.lower().startswith(("http://", "https://", "www.")):
+                link = ET.SubElement(wpt, f"{{{ns}}}link", href=text if "://" in text else f"http://{text}")
+                ET.SubElement(link, f"{{{ns}}}text").text = "QR code on the plate"
         ET.SubElement(wpt, f"{{{ns}}}sym").text = "Flag, Green" if r["est_status"] == "confirmed" else "Flag, Red"
         ET.SubElement(wpt, f"{{{ns}}}type").text = f"plate {r['est_status']}"
     ET.indent(gpx)

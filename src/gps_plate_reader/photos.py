@@ -19,6 +19,7 @@ import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
+from . import qr
 from .db import DEFAULT_DB, connect
 from .exif import read_position, store_position
 from .vlm import load_image
@@ -63,12 +64,14 @@ def import_folder(conn: sqlite3.Connection, folder: Path) -> dict:
                 (p.stem, url, p.name, now, _stored_path(p), sha, width, height))
             image_id = conn.execute("SELECT image_id FROM image WHERE url = ?", (url,)).fetchone()[0]
             store_position(conn, image_id, read_position(p))
+            qr.scan_image(conn, image_id, p)
             out["new"] += 1
         elif row["sha256"] != sha:
             conn.execute("""UPDATE image SET local_path = ?, sha256 = ?, width = ?, height = ?,
                                              downloaded_at = ? WHERE image_id = ?""",
                          (_stored_path(p), sha, width, height, now, row["image_id"]))
             store_position(conn, row["image_id"], read_position(p))
+            qr.scan_image(conn, row["image_id"], p)
             out["changed"] += 1
         else:
             out["unchanged"] += 1

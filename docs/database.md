@@ -31,6 +31,9 @@ erDiagram
     image ||--o{ match_template : "cut from"
     image ||--o{ visual_match : "recognised in"
     visual_match }o--|| reference_point : ""
+    image ||--o{ image_tag : "tags"
+    image ||--o{ qr_code : "QR codes"
+    image ||--o| qr_scan : "scanned"
 ```
 
 Three layers:
@@ -42,6 +45,7 @@ Three layers:
 | Results | `extraction`, `plate`, `coordinate` | `extract-plates`, `reparse-plates` |
 | Ground truth | `ground_truth` | `ground-truth add`, by a person or a model |
 | Visual matching | `match_template`, `visual_match` | `match-plates`, review page |
+| Image extras | `image_tag`, `qr_scan`, `qr_code` | review page (tags); `import-photos`, `download-images`, `reparse-plates` (QR) |
 
 ## Sources
 
@@ -81,6 +85,21 @@ photos.
 | `width`, `height` | pixels |
 | `contains_plate` | 1/0 from the latest extraction, NULL = unknown |
 | `extraction_done` | an extraction has been stored |
+| `rotation` | turn for viewing, degrees clockwise (0, 90, 180, 270), set with ⟲ / ⟳ on the review page for all copies of the file. Display only: stored pixel coordinates (plates, ground truth, templates, matches, QR codes) stay in the photo as loaded with its EXIF orientation; `export-photos` writes the photo turned |
+
+### `image_tag`
+Free tags typed on the review page (`tags.py`), e.g. who is on a photo; nothing is
+predefined. Primary key (`image_id`, `tag`); `added_at`, `added_by`. A new tag takes the
+spelling already in use (case-insensitive). Removing a tag removes it from all copies of
+the same file. `export-photos --tag A --tag B --to <folder>` copies the photos with A or B.
+
+### `qr_scan`, `qr_code`
+QR codes found in a photo (`qr.py`, OpenCV, no model). `qr_scan`: one row per scanned
+photo (`version` = `qr.QR_VERSION`, `scanned_at`, `found`); photos are scanned again when
+the version changes. `qr_code`: `text` (decoded content, usually a URL; unique per photo)
+and `polygon` (corners, pixels of the upright photo, like `plate.polygon`). The plate a
+code belongs to is derived when shown: the plate whose outline holds the code's centre
+(with one plate and no outline, that plate).
 
 ## Physical plates
 
@@ -92,6 +111,7 @@ One row per physical plate.
 | `name` (unique) | stations: from the waypoint comment; discovered: the place named on the plate, else the nearest place, else `unlisted <lat> <lon>` (` (2)` if taken); may be renamed by hand (review page: "edit"; then never overwritten, so a name that looks generated, `<city> (n)` or `unlisted …`, is refused there) |
 | `official_name`, `city`, `state`, `country`, `operator`, `status`, `notes` | descriptive, filled by import or by hand |
 | `official_lat`, `official_lon`, `official_system`, `official_source` | true coordinates, only from an official source |
+| `official_text` | the official coordinates as published when not in decimal degrees (UTM, degrees and minutes), e.g. `32U 675740,70 5405454,80`; `official_lat`/`official_lon` are converted from it with the plate parser (`truth_app.official_position`; also a bare zone number: `32 675740,70 5405454,80`), in the datum of `official_system` (default ETRS89) |
 | `origin` | `listing` (a station of the cache) or `discovered` (found only in photos) |
 | `est_lat`, `est_lon` | best estimate from all sightings |
 | `est_status` | `confirmed` / `single` / `conflict` (see [physical-plates.md](physical-plates.md)) |
@@ -333,3 +353,6 @@ than the code is refused. Back up the file before upgrading
 | 14 | tables `match_template`, `visual_match` (visual matching; new tables only) |
 | 15 | `image.source` `local` and `cache_code` NULL for own photos (table re-created for the CHECKs, rows and ids kept; views re-created) |
 | 16 | `plate.link_method` `photo` (column re-created for the CHECK; views re-created); photo positions as `coordinate` rows with origin `exif` (filled by `reparse-plates`) |
+| 17 | new tables `image_tag`, `qr_scan`, `qr_code` (no migration step; QR codes filled by `reparse-plates`) |
+| 18 | `image.rotation` (added column, default 0) |
+| 19 | `reference_point.official_text` (added column) |

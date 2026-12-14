@@ -13,7 +13,7 @@ const store = {
 };
 
 const state = {
-  images: [], flags: {}, physical: {}, shown: [], current: null, group: null, detail: null,
+  images: [], flags: {}, physical: {}, tags: [], shown: [], current: null, group: null, detail: null,
   collapsed: new Set(JSON.parse(store.get("collapsed", "[]"))),   // groups folded in the tree
   run: null, plate: null, vb: null, size: null,
   // ground-truth form: "view" shows row `row` read-only, "edit" changes it (editing = its id),
@@ -47,7 +47,9 @@ async function loadList(keepScroll = false) {
   state.images = data.images;
   state.flags = data.flags;
   state.physical = data.physical;
+  state.tags = data.tags;
   renderFolders();
+  renderTagPick();
   renderList();
   if (keepScroll) $("#list-pane").scrollTop = top;
 }
@@ -63,10 +65,23 @@ function renderFolders() {
   sel.value = folders.includes(want) ? want : "";
 }
 
+// the tag filter: photos with any of the ticked tags (tags are typed in the image details)
+const pickedTags = () => JSON.parse(store.get("tags", "[]")).filter((t) => state.tags.includes(t));
+function renderTagPick() {
+  const picked = pickedTags();
+  const count = (t) => state.images.filter((r) => r.tags.includes(t)).length;
+  $("#tag-options").innerHTML = state.tags.length ? state.tags.map((t) =>
+    `<label><input type="checkbox" value="${esc(t)}" ${picked.includes(t) ? "checked" : ""}> ${esc(t)} (${count(t)})</label>`).join("")
+    : '<span class="muted">no tags yet: add them in the image details</span>';
+  $("#tagpick-label").textContent = picked.length ? picked.join(" or ") : "all";
+}
+
 function renderList() {
   const f = $("#filter").value;
   const folder = $("#folder").value;
+  const picked = pickedTags();
   let rows = folder ? state.images.filter((r) => r.folder === folder) : state.images;
+  if (picked.length) rows = rows.filter((r) => r.tags.some((t) => picked.includes(t)));
   if (f === "todo") rows = rows.filter((r) => r.status && !r.reviewed_by_me && r.priority > 0)
     .sort((a, b) => b.priority - a.priority || a.image_id - b.image_id);
   else if (f === "mine") rows = rows.filter((r) => r.reviewed_by_me);
@@ -88,7 +103,7 @@ function renderList() {
       <td>${r.image_id}</td>
       <td title="${esc(r.folder || "")}: ${esc(r.author || "")} ${esc(r.log_date || "")}">${r.source === "listing" ? "L" : r.source === "local" ? "own" : "log"}</td>
       <td>${r.status ? r.priority : '<span class="muted">–</span>'}</td>
-      <td>${matchChip(r)}${repairChip(r)}${pixelChip(r.pixel)}${r.duplicates.length ? `<span class="chip dup" title="same file as image ${r.duplicates.join(", ")}">×${r.duplicates.length + 1}</span>` : ""}${r.status === "no_plate" ? '<span class="chip">no plate</span>' : ""}${r.flags.map((fl) =>
+      <td>${matchChip(r)}${repairChip(r)}${pixelChip(r.pixel)}${r.duplicates.length ? `<span class="chip dup" title="same file as image ${r.duplicates.join(", ")}">×${r.duplicates.length + 1}</span>` : ""}${r.status === "no_plate" ? '<span class="chip">no plate</span>' : ""}${r.qr ? '<span class="chip qr" title="QR code found in the photo">QR</span>' : ""}${r.tags.map((t) => `<span class="chip tag">${esc(t)}</span>`).join("")}${r.flags.map((fl) =>
         `<span class="chip w${weight(fl)}" title="${esc(state.flags[fl])}">${fl.replace("_", " ")}</span>`).join("")}</td>
       <td>${r.truth_rows || ""}</td>
     </tr>`;
@@ -96,7 +111,7 @@ function renderList() {
   if (!$("#group").checked) {
     state.shown = rows.map((r) => ({image_id: r.image_id, group: null}));
     $("#list tbody").innerHTML = rows.map((r) => row(r)).join("");
-    $("#list-summary").textContent = `${rows.length} of ${state.images.length} images${folder ? ` (folder ${folder})` : ""}`;
+    $("#list-summary").textContent = `${rows.length} of ${state.images.length} images${folder ? ` (folder ${folder})` : ""}${picked.length ? ` (tag ${picked.join(" or ")})` : ""}`;
     return;
   }
   // tree: one group per physical plate, by name; images without one last
@@ -215,6 +230,7 @@ async function openImage(id, group = undefined, {row = null, force = false} = {}
     const tr = $(`#list tr[data-id="${id}"]${state.group != null ? `[data-in="${state.group}"]` : ""}`) ?? $(`#list tr[data-id="${id}"]`);
     if (tr) { tr.classList.add("current"); tr.scrollIntoView({block: "nearest"}); }
     renderHead();
+    renderTags();
     applySplit();                                 // the meta line's height differs per image
     loadPhoto();
     renderRuns();
@@ -241,11 +257,67 @@ function renderHead() {
   const gps = pp ? `<div class="photo-gps">Photo GPS: <a href="https://www.openstreetmap.org/?mlat=${pp.lat}&mlon=${pp.lon}#map=18/${pp.lat}/${pp.lon}" target="_blank" rel="noopener">${fmt(pp.lat)} ${fmt(pp.lon)}</a>${
     pp.accuracy_m != null ? ` ±${Math.round(pp.accuracy_m)} m` : ""}${pp.taken_at ? ` · taken ${esc(pp.taken_at.replace("T", " "))}` : ""}${
     pp.plates.map((p) => ` · <b>${km(p.distance_m)}</b> from ${esc(p.name)}${p.est_status === "confirmed" ? "" : ` (${esc(p.est_status)})`}`).join("")}</div>` : "";
+  const where = im.plate_locations.map((p) => `<div class="plate-loc">${esc(p.name)}${p.est_status === "confirmed" ? "" : ` (${esc(p.est_status)})`}: ${fmt(p.lat)} ${fmt(p.lon)} · ${mapLinks(p.lat, p.lon, p.name)}</div>`).join("");
   $("#meta").innerHTML = `${by.map(esc).join(" · ")} ·
     ${esc(im.file_name)} ${im.width ? `· ${im.width}×${im.height}` : ""} ·
-    <a href="${esc(original)}" target="_blank" rel="noopener">original</a>${gps}
+    <a href="${esc(original)}" target="_blank" rel="noopener">original</a>${where}${gps}${qrLine(im.qr_codes)}
     ${state.detail.duplicates.length ? `<div class="dup">Same file as image ${state.detail.duplicates.join(", ")}: their model runs are listed too, and ground truth recorded here applies to all of them.</div>` : ""}${log}`;
 }
+
+function renderTags() {
+  const im = state.detail.image;
+  $("#tags-edit").innerHTML = `Tags: ${im.tags.map((t) => `<span class="chip tag">${esc(t)}<button type="button" class="tag-del" data-tag="${esc(t)}" title="remove the tag">×</button></span>`).join("")}
+    <input id="tag-new" list="tag-list" placeholder="add tag" size="14" maxlength="40"><datalist id="tag-list">${state.tags.filter((t) => !im.tags.includes(t)).map((t) => `<option value="${esc(t)}">`).join("")}</datalist>`;
+}
+
+// a position in Apple Maps and Google Maps (new tab)
+function mapLinks(lat, lon, name = "") {
+  const a = `https://maps.apple.com/?ll=${lat},${lon}&q=${encodeURIComponent(name || `${lat},${lon}`)}`;
+  const g = `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
+  return `<a href="${esc(a)}" target="_blank" rel="noopener noreferrer">Apple Maps</a> · <a href="${esc(g)}" target="_blank" rel="noopener noreferrer">Google Maps</a>`;
+}
+
+// the photo details fold away (remembered per browser); tags and photo tools stay
+function foldHead(folded) {
+  $("#meta").hidden = folded;
+  $("#head-fold").setAttribute("aria-expanded", String(!folded));
+  $("#head-fold .twisty").textContent = folded ? "▸" : "▾";
+  store.set("headFolded", folded ? "1" : "");
+  if (state.detail) applySplit();                // the photo gets the space
+}
+$("#head-fold").addEventListener("click", () => foldHead(!$("#meta").hidden));
+foldHead(store.get("headFolded", "") === "1");
+
+// QR codes decoded in the photo (qr.py): usually the provider's page, sometimes the plate's own
+const qrLink = (t) => /^(https?:\/\/|www\.)/i.test(t)
+  ? `<a href="${esc(/^www\./i.test(t) ? `http://${t}` : t)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>` : esc(t);
+const qrLine = (codes) => codes?.length ? `<div class="qr-codes">QR: ${codes.map((c) => qrLink(c.text ?? c)).join(" · ")}</div>` : "";
+
+async function addTag(tag) {
+  tag = tag.trim();
+  if (!tag) return;
+  await api(`/api/images/${state.current}/tags`, {method: "POST", body: JSON.stringify({tag, reviewer: reviewer()})});
+  await refreshTags();
+}
+async function removeTag(tag) {
+  await api(`/api/images/${state.current}/tags?tag=${encodeURIComponent(tag)}`, {method: "DELETE"});
+  await refreshTags();
+}
+async function refreshTags() {
+  const id = state.current;
+  const [detail] = await Promise.all([api(`/api/images/${id}`), loadList(true)]);
+  if (state.current !== id) return;
+  state.detail.image.tags = detail.image.tags;
+  renderTags();
+  $("#tag-new")?.focus();
+}
+$("#tags-edit").addEventListener("click", (e) => {
+  const del = e.target.closest(".tag-del");
+  if (del) removeTag(del.dataset.tag).catch((err) => alert(err.message));
+});
+$("#tags-edit").addEventListener("keydown", (e) => {
+  if (e.target.id === "tag-new" && e.key === "Enter") { e.preventDefault(); addTag(e.target.value).catch((err) => alert(err.message)); }
+});
 
 function renderRuns() {
   const runs = state.detail.extractions;
@@ -307,7 +379,7 @@ function renderPlates() {
         <span>${rp ? `→ ${esc(rp.name)} (${esc(rp.origin)}, ${esc(rp.est_status || "")}, ${esc(p.link_method || "")})<button type="button" class="rp-edit" data-rp="${rp.reference_point_id}" title="change name, official data and notes of this physical plate">edit</button><button type="button" class="rp-map" data-map-rp="${rp.reference_point_id}" title="show this physical plate on the map">map</button>` : '<span class="muted">no physical plate</span>'}</span>
         ${sc}
       </div>
-      <pre>${esc(p.plate_text || "")}</pre>
+      <pre>${esc(p.plate_text || "")}</pre>${qrLine(p.qr_codes)}
       ${p.coordinates.length ? `<table class="coords"><tbody>${coords}</tbody></table>` : ""}
       ${pixelLine(p)}
       ${p.warnings.length ? `<div class="muted">${esc(p.warnings.join(" · "))}</div>` : ""}
@@ -344,6 +416,7 @@ function loadPhoto() {
     state.size = {w, h};
     photo.setAttribute("width", w);
     photo.setAttribute("height", h);
+    $("#turn").setAttribute("transform", turnTransform());
     fit();
     drawOverlay();
   };
@@ -354,6 +427,36 @@ function loadPhoto() {
   probe.onerror = () => status("image file not found", true);
   probe.src = `/api/images/${im.image_id}/file`;
 }
+
+// Turning for viewing (image.rotation, degrees clockwise): the photo and its overlay sit in
+// #turn, so everything stored stays in pixels of the photo as loaded. The view box and the
+// pointer are in the turned frame: toImage() maps a pointer back to photo pixels.
+const turned = () => [90, 270].includes(state.detail?.image.rotation);
+const viewSize = () => (turned() ? {w: state.size.h, h: state.size.w} : state.size);
+function turnTransform() {
+  const r = state.detail.image.rotation, {w, h} = state.size;
+  return r === 90 ? `translate(${h} 0) rotate(90)` : r === 180 ? `translate(${w} ${h}) rotate(180)`
+    : r === 270 ? `translate(0 ${w}) rotate(270)` : "";
+}
+function toImage(evt) {
+  const pt = $("#svg").createSVGPoint();
+  pt.x = evt.clientX; pt.y = evt.clientY;
+  return pt.matrixTransform($("#turn").getScreenCTM().inverse());
+}
+// a box or point in photo pixels in the turned frame (for zooming to it)
+function toView(x, y) {
+  const r = state.detail.image.rotation, {w, h} = state.size;
+  return r === 90 ? [h - y, x] : r === 180 ? [w - x, h - y] : r === 270 ? [y, w - x] : [x, y];
+}
+async function rotate(by) {
+  const im = state.detail.image;
+  const {rotation} = await api(`/api/images/${im.image_id}/rotation`, {method: "POST", body: JSON.stringify({rotation: (im.rotation + by + 360) % 360})});
+  im.rotation = rotation;
+  $("#turn").setAttribute("transform", turnTransform());
+  fit();
+}
+$("#rotate-left").addEventListener("click", () => rotate(-90).catch((e) => status(e.message, true)));
+$("#rotate-right").addEventListener("click", () => rotate(90).catch((e) => status(e.message, true)));
 
 function setViewBox() {
   const v = state.vb;
@@ -370,7 +473,8 @@ function px() {
 
 function fit() {
   if (!state.size) return;
-  state.vb = {x: 0, y: 0, w: state.size.w, h: state.size.h};
+  const {w, h} = viewSize();
+  state.vb = {x: 0, y: 0, w, h};
   setViewBox();
 }
 
@@ -400,7 +504,7 @@ let drag = null;
 $("#svg").addEventListener("pointerdown", (e) => {
   if (templatePointer(e, "down")) return;        // drawing a match template (match.js)
   if (state.drawing) {
-    state.region.push(inImage(toSvg(e)));
+    state.region.push(inImage(toImage(e)));
     if (state.region.length === 4) state.drawing = false;
     regionChanged();
     if (!state.drawing) suggestPlateNo();
@@ -414,7 +518,7 @@ $("#svg").addEventListener("pointerdown", (e) => {
 $("#svg").addEventListener("pointermove", (e) => {
   if (templatePointer(e, "move")) return;
   if (state.handle != null) {
-    state.region[state.handle] = inImage(toSvg(e));
+    state.region[state.handle] = inImage(toImage(e));
     drawOverlay();
     return;
   }
@@ -524,6 +628,9 @@ function drawOverlay() {
   }
   drawMatches(g, font);                          // visual matches and templates (match.js)
   drawRegion(g, font);
+  // labels upright on screen, whichever way the photo is turned
+  const r = state.detail.image.rotation;
+  if (r) for (const t of g.querySelectorAll("text")) t.setAttribute("transform", `rotate(${-r} ${t.getAttribute("x")} ${t.getAttribute("y")})`);
 }
 
 function drawRegion(g, font) {
@@ -966,8 +1073,28 @@ $("#truth-form").reference_point.addEventListener("input", rpHint);
 
 // ---------------------------------------------------------------- editing a physical plate
 
-const RP_FIELDS = ["name", "official_name", "city", "status", "operator", "official_lat", "official_lon",
-                   "official_system", "official_source", "notes"];
+const RP_FIELDS = ["name", "official_name", "city", "status", "operator", "official_text", "official_lat",
+                   "official_lon", "official_system", "official_source", "notes"];
+
+// official coordinates as published (UTM, …): converted by the server as you type; they then
+// fill the decimal fields, which stay locked while the text is there
+let officialSeq = 0;
+async function officialPreview() {
+  const f = $("#rp-form"), text = f.official_text.value.trim(), seq = ++officialSeq;
+  for (const k of ["official_lat", "official_lon"]) f[k].readOnly = Boolean(text);
+  if (!text) { $("#official-preview").textContent = ""; return; }
+  try {
+    const p = await api(`/api/official-position?text=${encodeURIComponent(text)}&system=${encodeURIComponent(f.official_system.value.trim())}`);
+    if (seq !== officialSeq) return;
+    f.official_lat.value = p.lat.toFixed(8);
+    f.official_lon.value = p.lon.toFixed(8);
+    $("#official-preview").textContent = `${p.format} → ${fmt(p.lat, 7)} ${fmt(p.lon, 7)} (EPSG ${p.epsg})${p.warnings.length ? ` · ${p.warnings.join("; ")}` : ""}`;
+  } catch (err) {
+    if (seq === officialSeq) $("#official-preview").textContent = err.message;
+  }
+}
+$("#rp-form").official_text.addEventListener("input", officialPreview);
+$("#rp-form").official_system.addEventListener("input", officialPreview);
 
 // a new physical plate (map list, template form): the same dialog without a plate;
 // onCreated(rp) is called after saving
@@ -977,6 +1104,7 @@ function createPlate(prefill = {}, onCreated = null) {
   f.dataset.id = "";
   state.onPlateCreated = onCreated;
   for (const k of RP_FIELDS) f[k].value = prefill[k] ?? "";
+  officialPreview();
   $("#rp-title").textContent = "New physical plate";
   $("#rp-meta").textContent = "discovered, without position until readings or official coordinates give one; " +
     "kept by every regroup (its notes say who created it)";
@@ -996,6 +1124,7 @@ async function editPlate(id) {
     $("#rp-save").textContent = "Save";
     renderPlateMatching(rp);                       // templates and matches (match.js)
     for (const k of RP_FIELDS) f[k].value = rp[k] ?? "";
+    officialPreview();
     $("#rp-title").textContent = `Physical plate ${id}`;
     $("#rp-meta").textContent = [rp.origin === "listing" ? "from the listing" : "discovered", rp.state,
       rp.est_status && `estimate ${rp.est_status} ${fmt(rp.est_lat)} ${fmt(rp.est_lon)}`,
@@ -1051,6 +1180,11 @@ $("#group").checked = store.get("group", "0") === "1";
 $("#group").addEventListener("change", () => { store.set("group", $("#group").checked ? "1" : "0"); renderList(); });
 $("#filter").addEventListener("change", () => { store.set("filter", $("#filter").value); renderList(); });
 $("#folder").addEventListener("change", () => { store.set("folder", $("#folder").value); renderList(); });
+$("#tag-options").addEventListener("change", () => {
+  store.set("tags", JSON.stringify([...$("#tag-options").querySelectorAll("input:checked")].map((c) => c.value)));
+  renderTagPick();
+  renderList();
+});
 $("#goto").addEventListener("change", () => { const id = Number($("#goto").value); if (id) openImage(id); });
 $("#prev").addEventListener("click", () => step(-1));
 $("#next").addEventListener("click", () => step(1));

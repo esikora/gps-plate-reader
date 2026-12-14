@@ -83,7 +83,7 @@ async function showMap() {
     drawMarkers();
     renderMapList();
     if (!mapState.fitted) {
-      const pts = plates.filter((p) => p.lat != null).map((p) => [p.lat, p.lon]);
+      const pts = plates.map(placeOf).filter(Boolean).map((x) => x.at);
       if (pts.length) mapState.map.fitBounds(pts, {padding: [30, 30]});
       mapState.fitted = true;
     }
@@ -96,13 +96,23 @@ async function showMap() {
   }
 }
 
+// where a plate is drawn: its estimate from the photos; without one (no photos yet) its
+// official position, else the cache waypoint of a listed station
+function placeOf(p) {
+  if (p.lat != null) return {at: [p.lat, p.lon], by: "estimate"};
+  if (p.official_lat != null) return {at: [p.official_lat, p.official_lon], by: "official position"};
+  if (p.wp_lat != null) return {at: [p.wp_lat, p.wp_lon], by: "cache waypoint"};
+  return null;
+}
+
 function drawMarkers() {
   for (const mk of mapState.markers.values()) mk.remove();
   mapState.markers.clear();
   for (const p of mapState.plates) {
-    if (p.lat == null) continue;
+    const place = placeOf(p);
+    if (!place) continue;
     const listed = p.origin === "listing";
-    const mk = L.circleMarker([p.lat, p.lon], {
+    const mk = L.circleMarker(place.at, {
       rpId: p.reference_point_id, radius: listed ? 8 : 7, weight: listed ? 3 : 1.5,
       color: listed ? "#1d1d1b" : "#ffffff", fillColor: COLORS[p.est_status] ?? COLORS.none, fillOpacity: .9,
     });
@@ -180,6 +190,9 @@ function popupHtml(p) {
     p.official_m != null ? `<div>official position: ${km(p.official_m)} away</div>` : "",
     p.image_ids.length ? `<div>images: ${p.image_ids.map((id) => `<button type="button" data-image="${id}" data-rp="${p.reference_point_id}">${id}</button>`).join("")}</div>` : "",
     p.matched_photos ? `<details><summary>${p.matched_photos} more photo(s) recognised by image matching</summary>${p.matched_image_ids.map((id) => `<button type="button" data-image="${id}" data-rp="${p.reference_point_id}">${id}</button>`).join("")}</details>` : "",
+    p.lat == null && placeOf(p) ? `<div class="muted">no position from photos yet: shown at its ${placeOf(p).by}</div>` : "",
+    placeOf(p) ? `<div>${mapLinks(...placeOf(p).at, p.name)}</div>` : "",
+    p.qr_codes?.length ? `<div>QR: ${p.qr_codes.map(qrLink).join(" · ")}</div>` : "",
     `<div style="margin-top:4px"><button type="button" data-edit="${p.reference_point_id}">edit plate</button></div>`,
   ];
   return lines.join("");
@@ -206,24 +219,25 @@ async function selectPlate_(rpId, pan) {
   $(`#map-list tr[data-rp="${rpId}"]`)?.scrollIntoView({block: "nearest"});
   const mk = mapState.markers.get(rpId);
   if (mk && !mapState.map.hasLayer(mk)) mk.addTo(mapState.map);   // filtered out, but asked for
-  if (pan && p.lat != null) mapState.map.setView([p.lat, p.lon], Math.max(mapState.map.getZoom(), 15));
+  const place = placeOf(p);
+  if (pan && place) mapState.map.setView(place.at, Math.max(mapState.map.getZoom(), 15));
   if (mk && !mk.isPopupOpen()) mk.openPopup();
   mapState.extra.clearLayers();
-  if (p.lat == null) {                    // no marker: its popup at the middle of the map
+  if (!place) {                           // no marker: its popup at the middle of the map
     L.popup({maxWidth: 360}).setLatLng(mapState.map.getCenter()).setContent(popupHtml(p)).openOn(mapState.map);
     return;
   }
-  const here = [p.lat, p.lon];
+  const here = place.at;
   const line = (to, color) => L.polyline([here, to], {color, weight: 1.5, dashArray: "4 4", interactive: false}).addTo(mapState.extra);
   if (p.wp_lat != null) {
     if (p.waypoint_m > 2) line([p.wp_lat, p.wp_lon], "#777");
     L.circleMarker([p.wp_lat, p.wp_lon], {radius: 4, weight: 1, color: "#333", fillColor: "#777", fillOpacity: 1})
-      .bindTooltip(`cache waypoint ${esc(p.waypoint)} (${km(p.waypoint_m)})`).addTo(mapState.extra);
+      .bindTooltip(`cache waypoint ${esc(p.waypoint)}${p.waypoint_m != null ? ` (${km(p.waypoint_m)})` : ""}`).addTo(mapState.extra);
   }
   if (p.official_lat != null) {
-    line([p.official_lat, p.official_lon], "#7b3fb3");
+    if (place.by !== "official position") line([p.official_lat, p.official_lon], "#7b3fb3");
     L.circleMarker([p.official_lat, p.official_lon], {radius: 4, weight: 1, color: "#333", fillColor: "#7b3fb3", fillOpacity: 1})
-      .bindTooltip(`official position (${km(p.official_m)})`).addTo(mapState.extra);
+      .bindTooltip(`official position${p.official_m != null ? ` (${km(p.official_m)})` : ""}`).addTo(mapState.extra);
   }
   try {
     const rs = await api(`/api/map/${rpId}/readings`);
