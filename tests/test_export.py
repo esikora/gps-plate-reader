@@ -54,3 +54,19 @@ def test_readings_of_a_plate():
     rp = next(r for r in export.results(conn) if r["name"] == "Rostock")
     rs = export.readings(conn, rp["reference_point_id"])
     assert len(rs) >= 2 and all(r["lat"] is not None for r in rs)
+
+
+def test_readings_carry_the_ground_truth_of_their_photo():
+    # image 13 (Berlin-Mitte): a misread UTM value 102 m off; the reviewed position agrees
+    from gps_plate_reader.truth import add_truth
+    conn = _conn()
+    rp = next(r for r in export.results(conn) if r["name"] == "Rostock")
+    rs = export.readings(conn, rp["reference_point_id"])
+    assert all(r["truth_lat"] is None and r["truth_m"] is None for r in rs)
+    image_id = rs[0]["image_id"]
+    text = conn.execute("SELECT plate_text FROM plate WHERE plate_id = ?", (rs[0]["plate_id"],)).fetchone()[0]
+    add_truth(conn, image_id, "R", has_plate=True, coordinates_printed=True, legible="yes", text=text)
+    rs = export.readings(conn, rp["reference_point_id"])
+    mine = [r for r in rs if r["image_id"] == image_id]
+    assert mine and all(r["truth_lat"] is not None and r["truth_m"] < 5 for r in mine)
+    assert all(r["truth_lat"] is None for r in rs if r["image_id"] != image_id)

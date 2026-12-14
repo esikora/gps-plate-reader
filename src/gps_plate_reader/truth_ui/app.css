@@ -233,6 +233,7 @@ body.view-map .details-only, body.view-map main { display: none; }
 #map-legend .ring { background: transparent; border: 2px solid #1d1d1b; }
 #map-legend .wp { background: #777; border-radius: 1px; width: 8px; height: 8px; }
 #map-legend .reading { background: #2f6fb3; width: 7px; height: 7px; }
+#map-legend .truth { background: #15803d; width: 7px; height: 7px; }
 #map-legend .photo { background: #c2410c; width: 7px; height: 7px; }
 .photo-gps, .qr-codes, .plate-loc { margin-top: 2px; }
 .qr-codes a { word-break: break-all; }

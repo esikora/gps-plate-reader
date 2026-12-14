@@ -214,6 +214,9 @@ Two views, switched at the top or with `m`:
 - Selecting a plate shows its single readings, the cache station, the official position
   and the GPS positions of its photos; the popup links the position to Apple Maps and
   Google Maps, shows its QR codes and opens its photos in Details or its edit dialog.
+  A photo with ground truth is shown at the position you reviewed (green); what the model
+  misread on it is a small grey circle without a line ("model misread: … from the ground
+  truth of this photo"), so a misread does not look like a plate somewhere else.
 
 The map loads [Leaflet](https://leafletjs.com) and the OpenStreetMap tiles from the
 internet; Details works offline.

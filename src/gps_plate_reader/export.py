@@ -96,13 +96,27 @@ def results(conn: sqlite3.Connection, statuses=None, folder: str | None = None) 
 
 
 def readings(conn: sqlite3.Connection, reference_point_id: int) -> list[dict]:
-    """The single readings of one physical plate (for the map: how far they scatter)."""
-    return [dict(r) for r in conn.execute(
+    """The single readings of one physical plate (for the map: how far they scatter).
+    A reading of a photo with ground truth also carries the reviewed position (truth_lat,
+    truth_lon, truth_m: its distance from the estimate): where the photo really puts the
+    plate, whatever the model misread."""
+    from .truth import truth_pairs, truth_positions          # truth imports this module's peers
+    rows = [dict(r) for r in conn.execute(
         """SELECT c.coordinate_id, c.image_id, c.plate_id, c.format, c.lat, c.lon, c.source_text,
                   c.estimate_m, c.repair, p.cross_check
            FROM coordinate c LEFT JOIN plate p ON p.plate_id = c.plate_id
            WHERE c.reference_point_id = ? AND c.valid = 1 AND c.lat IS NOT NULL
            ORDER BY c.image_id, c.coordinate_id""", (reference_point_id,))]
+    if not rows:
+        return rows
+    est = conn.execute("SELECT est_lat, est_lon FROM reference_point WHERE reference_point_id = ?",
+                       (reference_point_id,)).fetchone()
+    positions = truth_positions(conn, truth_pairs(conn, {r["image_id"] for r in rows}))
+    for r in rows:
+        lat, lon, _ = positions.get(r["plate_id"], (None, None, None))
+        r["truth_lat"], r["truth_lon"] = lat, lon
+        r["truth_m"] = distance_m(lat, lon, est["est_lat"], est["est_lon"]) if lat is not None and est else None
+    return rows
 
 
 def to_csv(rows: list[dict]) -> str:

@@ -376,12 +376,13 @@ def _readings(conn: sqlite3.Connection, extraction_id: int) -> tuple[list, dict]
     return readings, coords
 
 
-def truth_pairs(conn: sqlite3.Connection) -> dict[int, sqlite3.Row]:
+def truth_pairs(conn: sqlite3.Connection, image_ids=None) -> dict[int, sqlite3.Row]:
     """plate_id -> the counting ground-truth row its sighting is paired with (as in the
-    scoring), for every sighting of a photo with ground-truth plates."""
+    scoring), for every sighting of a photo with ground-truth plates (or of `image_ids` only)."""
     truths = defaultdict(list)
     for t in conn.execute("SELECT * FROM v_ground_truth WHERE plate_no >= 1 AND has_plate IS NOT 0"):
-        truths[t["image_id"]].append(t)
+        if image_ids is None or t["image_id"] in image_ids:
+            truths[t["image_id"]].append(t)
     pairs = {}
     for image_id, plates in truths.items():
         for (eid,) in conn.execute("SELECT extraction_id FROM extraction WHERE image_id = ?", (image_id,)).fetchall():

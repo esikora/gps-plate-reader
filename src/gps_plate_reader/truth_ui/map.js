@@ -190,6 +190,13 @@ $("#map-list tbody").addEventListener("click", (e) => {
 
 // ---------------------------------------------------------------- a selected plate
 
+// metres between two points (haversine)
+function distance(lat1, lon1, lat2, lon2) {
+  const rad = Math.PI / 180, dlat = (lat2 - lat1) * rad, dlon = (lon2 - lon1) * rad;
+  const a = Math.sin(dlat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dlon / 2) ** 2;
+  return 2 * 6371008.8 * Math.asin(Math.sqrt(a));
+}
+
 const km = (m) => (m == null ? "" : m < 1000 ? `${m.toFixed(m < 10 ? 1 : 0)} m` : `${(m / 1000).toFixed(1)} km`);
 
 function popupHtml(p) {
@@ -256,8 +263,29 @@ async function selectPlate_(rpId, pan) {
   try {
     const rs = await api(`/api/map/${rpId}/readings`);
     if (mapState.selected !== rpId) return;
+    // a photo with ground truth: where the reviewer's reading puts the plate (one point per
+    // photo); the model's readings of it then only show what it misread, without a line
+    const reviewed = new Map(rs.filter((r) => r.truth_lat != null).map((r) => [r.image_id, r]));
+    for (const r of reviewed.values()) {
+      const agrees = r.truth_m != null && r.truth_m <= AGREES_M;
+      if (!agrees) line([r.truth_lat, r.truth_lon], "#15803d");
+      L.circleMarker([r.truth_lat, r.truth_lon], {radius: 4, weight: 1.5, color: "#15803d", fillColor: "#15803d", fillOpacity: agrees ? .8 : 0})
+        .bindTooltip(`image ${r.image_id} · ground truth<br>${km(r.truth_m)} from the estimate`)
+        .on("click", () => showImage(r.image_id, rpId))
+        .addTo(mapState.extra);
+    }
     for (const r of rs) {
       const agrees = r.estimate_m != null && r.estimate_m <= AGREES_M;
+      if (r.truth_lat != null) {
+        if (agrees) continue;                 // the ground-truth point stands for it
+        const off = distance(r.lat, r.lon, r.truth_lat, r.truth_lon);
+        L.circleMarker([r.lat, r.lon], {radius: 3, weight: 1, color: "#888", fillOpacity: 0, dashArray: "2 2"})
+          .bindTooltip(`image ${r.image_id} · ${esc(r.format)} · ${esc(r.source_text)}<br>model misread: ` +
+                       `${km(off)} from the ground truth of this photo`)
+          .on("click", () => showImage(r.image_id, rpId))
+          .addTo(mapState.extra);
+        continue;
+      }
       if (!agrees) line([r.lat, r.lon], "#2f6fb3");
       L.circleMarker([r.lat, r.lon], {radius: 4, weight: 1.5, color: "#2f6fb3", fillColor: "#2f6fb3", fillOpacity: agrees ? .8 : 0})
         .bindTooltip(`image ${r.image_id} · ${esc(r.format)} · ${esc(r.source_text)}<br>${km(r.estimate_m)} from the estimate` +
