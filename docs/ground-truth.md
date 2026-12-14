@@ -78,7 +78,10 @@ range very large; such a row only shows whether a reading contradicts the legibl
   Saving or deleting such a row regroups the physical plates (well under a second: place
   checks and text similarities are cached; the server fills the caches in the background
   during its first seconds by regrouping an in-memory copy of the database). An invented
-  coordinate stays set aside and does not move the plate's estimate.
+  coordinate stays set aside and does not move the plate's estimate. A photo in which the
+  model found no plate (a plate it missed, or the spot of a plate without it: plate no. 0)
+  is listed under the plate you name, in the tree and in the map's image list; it adds no
+  reading, so its photo count and estimate stay as they are.
 
 ## Region
 

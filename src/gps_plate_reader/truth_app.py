@@ -149,6 +149,11 @@ def list_images(conn: sqlite3.Connection, reviewer: str | None = None) -> list[d
              "status": visual_match.status(m["verdict"], m["inliers"])})
     image_tags = tags.tags_by_image(conn)
     with_qr = {r[0] for r in conn.execute("SELECT DISTINCT image_id FROM qr_code")}
+    # the physical plate a counting ground-truth row names: also for photos the model found
+    # no plate in (a plate it missed, or the spot of a plate shown without it)
+    named: dict[int, set] = {}
+    for t in conn.execute("SELECT image_id, reference_point_id FROM v_ground_truth WHERE reference_point_id IS NOT NULL"):
+        named.setdefault(t["image_id"], set()).add(t["reference_point_id"])
     truths: dict[int, list] = {}
     for t in conn.execute("SELECT image_id, reviewer FROM ground_truth"):
         truths.setdefault(t["image_id"], []).append(t["reviewer"])
@@ -185,6 +190,7 @@ def list_images(conn: sqlite3.Connection, reviewer: str | None = None) -> list[d
         if any(m["status"] == "candidate" for m in ms):
             flags.add("match_review")
         seen_by_match = {m["reference_point_id"] for m in ms if m["status"] in ("accepted", "confirmed")}
+        seen_by_match |= named.get(im["image_id"], set())
         reviewers = truths.get(im["image_id"], [])
         if im["sha256"] and (first := by_hash.get(im["sha256"])):
             # same file as an earlier image: fold into its entry

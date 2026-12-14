@@ -49,8 +49,11 @@ def results(conn: sqlite3.Connection, statuses=None) -> list[dict]:
            LEFT JOIN waypoint w ON w.reference_point_id = r.reference_point_id
            ORDER BY r.name""").fetchall()
     images: dict[int, list[int]] = {}
+    # its readings, and photos whose counting ground-truth row names it (also without a reading)
     for rp, image_id in conn.execute(
-            "SELECT DISTINCT reference_point_id, image_id FROM plate WHERE reference_point_id IS NOT NULL ORDER BY image_id"):
+            """SELECT reference_point_id, image_id FROM plate WHERE reference_point_id IS NOT NULL
+               UNION SELECT reference_point_id, image_id FROM v_ground_truth WHERE reference_point_id IS NOT NULL
+               ORDER BY image_id"""):
         images.setdefault(rp, []).append(image_id)
     matched = visual_match.matched_images(conn)
     qr_codes = qr.codes_by_reference_point(conn)

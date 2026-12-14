@@ -330,3 +330,19 @@ def test_official_text_sets_the_decimal_values(server, db):
     status, body = _call(f"{server}/api/official-position?text=32+675740,7+5405454,8")
     assert status == 200 and json.loads(body)["format"] == "UTM"
     assert _call(f"{server}/api/official-position?text=xyz")[0] == 400
+
+
+def test_ground_truth_names_the_plate_of_a_photo_without_reading(db):
+    # images 483, 496-499: the model found no plate, the reviewer named the physical plate;
+    # the photo belongs under that plate in the tree and in the map's image list
+    from gps_plate_reader import export
+    from gps_plate_reader.truth import add_truth
+    conn = connect(db)
+    rp = conn.execute("INSERT INTO reference_point (name, origin, notes) VALUES ('Wiesbaden', 'discovered', 'x')").lastrowid
+    conn.execute("INSERT INTO image (cache_code, source, url, file_name, sha256, downloaded) "
+                 "VALUES ('GCX', 'listing', 'u3', '3.jpg', 's3', 1)")
+    add_truth(conn, 3, "R", plate_no=0, has_plate=False, reference_point_id=rp)
+    rows = {r["image_id"]: r for r in list_images(conn)}
+    assert rows[3]["physical"] == [rp]
+    (row,) = [r for r in export.results(conn) if r["reference_point_id"] == rp]
+    assert row["image_ids"] == [3]
