@@ -800,7 +800,7 @@ def make_handler(db: Path):
             if path == "/api/match-run":
                 return self._json(matcher.state)
             if m := re.fullmatch(r"/api/export\.(csv|gpx)", path):
-                return self._run(lambda c: self._download(c, m[1], q.get("status")))
+                return self._run(lambda c: self._download(c, m[1], q.get("status"), q.get("folder") or None))
             if m := re.fullmatch(r"/api/reference-points/(\d+)", path):
                 return self._run(lambda c: self._json(reference_point_detail(c, int(m[1]))))
             if m := re.fullmatch(r"/api/images/(\d+)", path):
@@ -809,8 +809,8 @@ def make_handler(db: Path):
                 return self._run(lambda c: self._image_file(c, int(m[1])))
             self._error(HTTPStatus.NOT_FOUND, "unknown path")
 
-        def _download(self, conn, kind, statuses):
-            rows = export.results(conn, statuses.split(",") if statuses else None)
+        def _download(self, conn, kind, statuses, folder=None):
+            rows = export.results(conn, statuses.split(",") if statuses else None, folder)
             body = (export.to_csv(rows) if kind == "csv" else export.to_gpx(rows)).encode("utf-8")
             ctype = "text/csv; charset=utf-8" if kind == "csv" else "application/gpx+xml"
             self._send(HTTPStatus.OK, body, ctype, {"Content-Disposition": f'attachment; filename="plates.{kind}"'})

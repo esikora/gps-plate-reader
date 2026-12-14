@@ -194,11 +194,13 @@
       <label class="s-single"><input type="checkbox" value="single" checked> single</label>
       <label class="s-conflict"><input type="checkbox" value="conflict" checked> conflict</label>
       <label class="s-none"><input type="checkbox" value="none" checked> no position</label>
+      <label title="only plates with a photo in this folder (the same choice as in Details)">Folder
+        <select id="map-folder"><option value="">all</option></select></label>
       <input id="map-search" type="search" placeholder="name, city, state" autocomplete="off">
       <button type="button" id="map-new-plate" title="a physical plate by hand, e.g. one only recognised by visual matching">+ new physical plate</button>
     </div>
     <div id="map-summary" class="muted"></div>
-    <div id="map-export">Export (shown statuses): <a id="export-csv" href="/api/export.csv" download>CSV</a> · <a id="export-gpx" href="/api/export.gpx" download>GPX</a></div>
+    <div id="map-export">Export (shown statuses and folder): <a id="export-csv" href="/api/export.csv" download>CSV</a> · <a id="export-gpx" href="/api/export.gpx" download>GPX</a></div>
     <table id="map-list">
       <thead><tr><th>plate</th><th>status</th><th title="photos showing the plate (agreeing)">photos</th><th title="images with ground truth">GT</th></tr></thead>
       <tbody></tbody>

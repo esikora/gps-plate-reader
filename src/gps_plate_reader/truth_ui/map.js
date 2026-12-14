@@ -80,6 +80,7 @@ async function showMap() {
     mapState.byId = new Map(plates.map((p) => [p.reference_point_id, p]));
     mapState.loaded = true;
     mapState.stale = false;
+    renderMapFolders();
     drawMarkers();
     renderMapList();
     if (!mapState.fitted) {
@@ -130,9 +131,27 @@ function shownStatuses() {
   return [...document.querySelectorAll("#map-filters input[type=checkbox]")].filter((c) => c.checked).map((c) => c.value);
 }
 
+// the folder filter: the same choice as in Details (stored as "folder"); a plate is in the
+// folders its photos lie in, a plate without photos only under "all"
+function renderMapFolders() {
+  const sel = $("#map-folder"), want = store.get("folder", "");
+  const folders = [...new Set(mapState.plates.flatMap((p) => p.folders))].sort((a, b) => a.localeCompare(b));
+  const count = (f) => mapState.plates.filter((p) => p.folders.includes(f)).length;
+  sel.innerHTML = `<option value="">all</option>` + folders.map((f) =>
+    `<option value="${esc(f)}">${esc(f)} (${count(f)})</option>`).join("");
+  sel.value = folders.includes(want) ? want : "";
+}
+$("#map-folder").addEventListener("change", () => {
+  setFolder($("#map-folder").value);
+  applyFilter();
+  renderMapList();
+});
+
 function matches(p) {
   const q = $("#map-search").value.trim().toLowerCase();
   if (!shownStatuses().includes(p.est_status ?? "none")) return false;
+  const folder = $("#map-folder").value;
+  if (folder && !p.folders.includes(folder)) return false;
   return !q || [p.name, p.city, p.state, p.official_name, p.waypoint].some((s) => s && s.toLowerCase().includes(q));
 }
 
@@ -143,8 +162,11 @@ function applyFilter() {
     if (matches(p)) mk.addTo(mapState.map);
     else mk.remove();
   }
-  const st = shownStatuses();
-  const qs = st.length === 4 ? "" : `?status=${st.join(",")}`;
+  const st = shownStatuses(), folder = $("#map-folder").value;
+  const params = new URLSearchParams();
+  if (st.length !== 4) params.set("status", st.join(","));
+  if (folder) params.set("folder", folder);
+  const qs = params.toString() ? `?${params}` : "";
   $("#export-csv").href = `/api/export.csv${qs}`;
   $("#export-gpx").href = `/api/export.gpx${qs}`;
 }

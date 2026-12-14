@@ -1179,7 +1179,16 @@ $("#filter").value = store.get("filter", "todo");
 $("#group").checked = store.get("group", "0") === "1";
 $("#group").addEventListener("change", () => { store.set("group", $("#group").checked ? "1" : "0"); renderList(); });
 $("#filter").addEventListener("change", () => { store.set("filter", $("#filter").value); renderList(); });
-$("#folder").addEventListener("change", () => { store.set("folder", $("#folder").value); renderList(); });
+// one folder choice for Details and Map
+function setFolder(folder) {
+  store.set("folder", folder);
+  if ([...$("#folder").options].some((o) => o.value === folder)) $("#folder").value = folder;
+  renderList();
+}
+$("#folder").addEventListener("change", () => {
+  setFolder($("#folder").value);
+  if (mapState.loaded) { renderMapFolders(); applyFilter(); renderMapList(); }
+});
 $("#tag-options").addEventListener("change", () => {
   store.set("tags", JSON.stringify([...$("#tag-options").querySelectorAll("input:checked")].map((c) => c.value)));
   renderTagPick();

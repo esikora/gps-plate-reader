@@ -21,6 +21,7 @@ from pathlib import Path
 
 from . import places, qr, visual_match
 from .db import DEFAULT_DB, connect
+from .photos import folder_of
 
 STATUSES = ("confirmed", "single", "conflict")
 CSV_COLUMNS = ("reference_point_id", "name", "est_status", "lat", "lon", "est_format", "est_source_text",
@@ -34,10 +35,11 @@ def distance_m(lat1, lon1, lat2, lon2) -> float | None:
     return None if None in (lat1, lon1, lat2, lon2) else places.distance_m(lat1, lon1, lat2, lon2)
 
 
-def results(conn: sqlite3.Connection, statuses=None) -> list[dict]:
+def results(conn: sqlite3.Connection, statuses=None, folder: str | None = None) -> list[dict]:
     """All physical plates (listed, seen in photos, or kept by review or matching; the regroup
     removes discovered plates nobody worked on), with estimate, support and checks.
-    `statuses`: keep only these est_status values (None: all, also plates without estimate)."""
+    `statuses`: keep only these est_status values (None: all, also plates without estimate).
+    `folder`: only plates with a photo in this folder (photos.folder_of), e.g. own photos."""
     rows = conn.execute(
         """SELECT r.*, c.format AS est_format, c.source_text AS est_source_text,
                   w.code AS waypoint, w.lat AS wp_lat, w.lon AS wp_lon,
@@ -57,6 +59,8 @@ def results(conn: sqlite3.Connection, statuses=None) -> list[dict]:
         images.setdefault(rp, []).append(image_id)
     matched = visual_match.matched_images(conn)
     qr_codes = qr.codes_by_reference_point(conn)
+    folders = {r["image_id"]: folder_of(r["local_path"], r["cache_code"])
+               for r in conn.execute("SELECT image_id, local_path, cache_code FROM image")}
     out = []
     for r in rows:
         if statuses is not None and (r["est_status"] or "none") not in statuses:   # none: no position
@@ -83,6 +87,11 @@ def results(conn: sqlite3.Connection, statuses=None) -> list[dict]:
         })
         out[-1]["matched_photos"] = len(out[-1]["matched_image_ids"])
         out[-1]["qr_codes"] = qr_codes.get(r["reference_point_id"], [])   # decoded on its photos
+        # the folders its photos lie in (readings, ground truth, visual matches)
+        out[-1]["folders"] = sorted({folders[i] for i in out[-1]["image_ids"] + out[-1]["matched_image_ids"]
+                                     if folders.get(i)})
+        if folder and folder not in out[-1]["folders"]:
+            out.pop()
     return out
 
 

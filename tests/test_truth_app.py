@@ -346,3 +346,15 @@ def test_ground_truth_names_the_plate_of_a_photo_without_reading(db):
     assert rows[3]["physical"] == [rp]
     (row,) = [r for r in export.results(conn) if r["reference_point_id"] == rp]
     assert row["image_ids"] == [3]
+
+
+def test_map_folder_filter(server, db, tmp_path):
+    from gps_plate_reader import export
+    conn = connect(db)
+    plates = [p for p in export.results(conn) if p["image_ids"]]
+    assert plates and all(p["folders"] == [tmp_path.name] for p in plates)    # fixture photos lie in tmp_path
+    assert [p["reference_point_id"] for p in export.results(conn, folder=tmp_path.name)] == \
+        [p["reference_point_id"] for p in plates]
+    assert export.results(conn, folder="Elsewhere") == []
+    status, body = _call(f"{server}/api/export.csv?folder=Elsewhere")
+    assert status == 200 and len(body.decode().strip().splitlines()) == 1                # header only
