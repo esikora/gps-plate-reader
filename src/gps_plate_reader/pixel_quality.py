@@ -41,7 +41,8 @@ from PIL import Image
 from .db import DEFAULT_DB, connect
 from .vlm import load_image, rectify
 
-PQ_VERSION = 1              # bump when the measurement changes: stored metrics are redone
+PQ_VERSION = 2              # bump when the measurement changes: stored metrics are redone
+                            # v2: text rows also searched with the plate turned by 90°
 DEFAULT_CSV = DEFAULT_DB.parent / "pixel_quality.csv"
 CLASSES = ("unreadable", "impaired", "readable", "unknown")
 
@@ -52,6 +53,8 @@ SMALL_MIN_CHARS = 6         # a text size counts for small_px with this many cha
 
 MIN_CHAR_PX = 3             # smaller blobs are noise (or text nobody can read)
 MIN_NEIGHBOURS = 2          # a character sits in a row of at least 3 similar ones
+TURN_FACTOR = 3             # the plate turned by 90° wins with 3x the characters ...
+TURN_MIN = 20               # ... and at least 20 (see characters)
 
 # standard JPEG luminance table (ITU T.81 Annex K), quality 50
 _STD_LUMA = [16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55, 14, 13, 16, 24, 40, 57,
@@ -102,6 +105,21 @@ def jpeg_quality(path: str | Path) -> int | None:
 # ---------------------------------------------------------------------------
 
 def characters(gray: np.ndarray) -> np.ndarray:
+    """Character boxes as in _characters, with the plate as it is or, if that finds clearly
+    more text, turned by 90°: a phone held flat over a plate may store the wrong orientation,
+    and the straightened plate then lies on its side (vertical text forms no rows; IMG_0402:
+    10 specks upright, 93 characters turned). Upside down needs no turn: its rows stay
+    horizontal. "Clearly more" (TURN_FACTOR times, TURN_MIN characters): on small or noisy
+    plates either direction finds a few chance rows. Boxes of a turned plate are in its frame."""
+    upright = _characters(gray)
+    if gray.shape[0] < 2 * MIN_CHAR_PX or gray.shape[1] < 2 * MIN_CHAR_PX:
+        return upright
+    turned = _characters(np.ascontiguousarray(np.rot90(gray)))
+    clearly = len(turned) >= TURN_MIN and len(turned) >= TURN_FACTOR * len(upright)
+    return turned if clearly else upright
+
+
+def _characters(gray: np.ndarray) -> np.ndarray:
     """Boxes (x, y, w, h, row id) of the blobs that look like characters in a text row:
     local threshold (dark and light text, the polarity with more characters wins),
     connected components shaped like a glyph, each with MIN_NEIGHBOURS of similar height on

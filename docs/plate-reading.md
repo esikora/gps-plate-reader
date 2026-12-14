@@ -121,6 +121,13 @@ from its stored polygon at original resolution (`rectify`, no margin).
   letters allowed, only the height counts), kept only if at least 2 neighbours of similar
   height share their top *and* bottom line close beside them. `char_px` is the median
   height weighted by box area, so leftover texture blobs weigh little.
+- *Plates on their side* (PQ v2): a phone held flat over a plate may store the wrong
+  orientation, the straightened plate then lies on its side and its vertical text forms
+  no rows (own photo IMG_0402: 10 specks of 11 px upright → `impaired`; 93 characters of
+  77 px turned). The search is repeated on the plate turned by 90°; the turn wins with 3×
+  the characters and at least 20. Taking simply the larger count changed 53 classes, most
+  by chance rows on small or noisy plates (0–5 characters either way) and a dot map read
+  as vertical rows (image 9); with the rule 2 changed, both plates lying on their side.
 - *Edge width:* (p95 − p5 of the grey values) / 99.5th percentile of the pixel gradient.
 - *Plate size* `plate_px` = √(width × height) as a baseline without text detection.
 - Provisional classes: unreadable if `char_px` < 8 or `effective` < 4, impaired below

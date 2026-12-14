@@ -103,3 +103,13 @@ def test_update_plates_measures_once_and_reclasses(tmp_path, monkeypatch):
     assert conn.execute("SELECT pixel_class FROM plate WHERE plate_id = 1").fetchone()[0] == "impaired"
     monkeypatch.setattr(pixel_quality, "PQ_VERSION", PQ_VERSION + 1)
     assert update_plates(conn) == 1                      # new measuring version: measured again
+
+
+def test_text_on_its_side_is_found():
+    # a phone held flat may store the wrong orientation: the straightened plate lies on its
+    # side and its text runs vertically (own photo IMG_0402 measured 11 px instead of 77)
+    im = _plate(30)
+    upright = measure(im, _whole(im))
+    for turned in (im.transpose(Image.Transpose.ROTATE_90), im.transpose(Image.Transpose.ROTATE_270)):
+        m = measure(turned, _whole(turned))
+        assert m.chars >= 0.8 * upright.chars and abs(m.char_px - upright.char_px) <= 0.15 * upright.char_px
