@@ -97,7 +97,12 @@ Notes:
    that station (nearest wins). *Any* coordinate counts: a misread digit typically moves one
    representation by kilometres while the other still points to the right plate.
 2. **coordinate:** the remaining sightings are clustered (any coordinates within 100 m).
-   Each cluster is a plate not in the listing → `reference_point` with origin `discovered`.
+   A cluster within 100 m of the readings of a plate linked already (by ground truth or by
+   hand) joins that plate. Without this, a second photo of a plate whose first photo was
+   linked by ground truth became a plate of its own ("Ingolstadt (2)" next to "Ingolstadt",
+   0.1 m apart; an own photo of Hannover with the same misread UTM value as its truth-linked
+   neighbour photo became "Südstadt").
+   Each other cluster is a plate not in the listing → `reference_point` with origin `discovered`.
    A cluster keeps the discovered point most of its sightings had before, so ids stay stable.
    **Misread copies:** a cluster from one photo whose own cross-check did not pass is not a
    new plate if a known plate (a listed station with sightings, or a cluster with two photos

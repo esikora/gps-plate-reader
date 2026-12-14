@@ -263,3 +263,21 @@ def test_ground_truth_position_elsewhere_establishes_nothing():
     add_truth(conn, _image_of(conn, p), "R", has_plate=True, text="Breite: 50° 30' 00\"\nLänge: 9° 30' 00\"")
     update_groups(conn)
     assert _plate(conn, p)["reference_point_id"] is None
+
+
+def test_new_photo_joins_a_plate_linked_by_ground_truth():
+    # Ingolstadt: the first photo is linked by a ground-truth row; a second photo of the same
+    # plate (own photo, cross-check passed) became a plate of its own, "Ingolstadt (2)"
+    from gps_plate_reader.truth import add_truth
+    conn = _db()
+    rp = conn.execute("INSERT INTO reference_point (name, origin, notes) VALUES ('Gelnhausen', 'discovered', 'x')").lastrowid
+    first = _sighting(conn, GELNHAUSEN_A, "a")
+    add_truth(conn, _image_of(conn, first), "R", has_plate=True, coordinates_printed=True, legible="no",
+              reference_point_id=rp)
+    extract.reparse(conn)
+    assert tuple(_plate(conn, first)[k] for k in ("reference_point_id", "link_method")) == (rp, "truth")
+    second = _sighting(conn, GELNHAUSEN_A, "b")
+    extract.reparse(conn)
+    assert tuple(_plate(conn, second)[k] for k in ("reference_point_id", "link_method")) == (rp, "coordinate")
+    assert _point(conn, rp)["photos"] == 2
+    assert conn.execute("SELECT count(*) FROM reference_point WHERE origin = 'discovered'").fetchone()[0] == 1

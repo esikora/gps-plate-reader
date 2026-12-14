@@ -11,8 +11,11 @@ Linking, in this order (a manual link, link_method 'manual', is never changed):
 1. waypoint:   any valid coordinate of the sighting lies within LINK_WAYPOINT_M of a station
                waypoint of the listing -> that station's reference point (nearest wins)
 2. coordinate: the remaining sightings are clustered: two sightings belong together if any of
-               their valid coordinates are within CLUSTER_M. Each cluster is a plate that the
-               listing does not define -> reference point with origin 'discovered'
+               their valid coordinates are within CLUSTER_M. A cluster within CLUSTER_M of the
+               readings of a plate already linked (by ground truth or by hand, e.g. a
+               discovered plate whose first photo a reviewer confirmed) joins that plate.
+               Each other cluster is a plate that the listing does not define -> reference
+               point with origin 'discovered'
    copy:       a cluster from one photo whose own cross-check did not pass (unverified) is a
                misread copy of a known plate if it lies within COPY_M of that plate and its
                text shares a word with it that few known plates have (COPY_WORD_PLATES), e.g.
@@ -338,6 +341,16 @@ def _link_discovered(conn, sightings: dict[int, _Sighting], previous: dict[int, 
     copies = _find_copies(clusters, known)
     cluster_rp: dict[int, int] = {}
     for i, group in enumerate(clusters):
+        # next to the readings of a plate linked already (ground truth, by hand): that plate
+        near = [(d, rp) for rp, g in stations.items()
+                if (d := min(distance_m(a.lat, a.lon, b.lat, b.lon)
+                             for s in group for a in s.coords for t in g for b in t.coords)) <= CLUSTER_M]
+        if near:
+            rp = min(near)[1]
+            cluster_rp[i] = rp
+            for s in group:
+                s.reference_point_id, s.link_method = rp, "coordinate"
+            continue
         if i in copies:
             continue
         votes = Counter(previous[s.plate_id] for s in group
