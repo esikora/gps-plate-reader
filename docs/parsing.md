@@ -9,7 +9,9 @@ How a transcription becomes checked coordinates (`parse_coords.py`, `extract.py`
    Nordwert, East, North, N/E, …) split the text into label/value fields. A value runs to the
    end of its line, or is the next line if the label stands alone (also in brackets:
    `N (nördl. Breite)` above `49° 27,259'`). A label *after* a value on the same line
-   (`32 573 796,61 m E (East)`) takes no value. "nördl. Breite" after a value is a
+   (`32 573 796,61 m E (East)`) takes no value. An axis letter in brackets right after a
+   label belongs to it (`Ostwert(E): Zone 32U 448080,38 m`, Mainz: before the fix the value
+   began with `(E):` and the UTM value failed). "nördl. Breite" after a value is a
    hemisphere; a single `B`/`L` after an angle (`13°22,3013' L`) marks latitude/longitude
    and is taken as north/east (all plates of this project are in Germany). The angle mark
    before them may be typographic: Bavarian plates print the prime `′` (U+2032), which

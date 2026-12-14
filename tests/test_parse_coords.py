@@ -480,3 +480,15 @@ def test_typographic_minute_mark_before_hemisphere_words(mark):
     geo = next(c for c in r.coordinates if c.format == "DMM")
     assert geo.valid and geo.lat == pytest.approx(48.777253, abs=1e-6) and geo.lon == pytest.approx(11.392157, abs=1e-6)
     assert r.cross_check == "ok"
+
+
+@pytest.mark.parametrize("sep", ["(E)", " (E)"])
+def test_axis_word_in_brackets_after_the_label(sep):
+    # Mainz plates (own photos): 'Ostwert(E): Zone 32U 448080,38 m' took '(E): ...' as the value
+    north = sep.replace("E", "N")
+    r = parse_plate_text(f"Länge: 08° 16' 31,918\"\nBreite: 50° 00' 01,989\"\nUTM Koordinaten\n"
+                         f"Ostwert{sep}: Zone 32U 448080,38 m\nNordwert{north}: 5538943,58 m\n"
+                         "Bezugssystem ETRS89 / WGS 84")
+    utm = next(c for c in r.coordinates if c.format == "UTM")
+    assert utm.valid and utm.parsed["easting"] == "448080.38" and utm.parsed["northing"] == "5538943.58"
+    assert r.cross_check == "ok"

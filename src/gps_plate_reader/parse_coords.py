@@ -641,7 +641,8 @@ _UTM_HINT_RE = re.compile(r"utm|zone|ost|nord|east|north|rechts|hoch", re.I)
 _ZONE_BEFORE_NUMBER_RE = re.compile(r"(?<![\w.,])\d{1,2}[C-HJ-NP-X][^\S\n]+\d")
 # separator after a label; a comma may precede it ('Ostwert, Zone 33U: 468540,17 m', the
 # zone is taken out first, leaving 'Ostwert, : 468540,17 m')
-_SCAN_SEP_RE = re.compile(r"[^\S\n]*(?:[,;][^\S\n]*)?[:=]?")
+# after a label: an axis word in brackets ('Ostwert(E): Zone 32U 448080,38 m', Mainz), then , ; : =
+_SCAN_SEP_RE = re.compile(r"[^\S\n]*(?:\((?i:E|N|O|East|North|Ost|Nord)\)[^\S\n]*)?(?:[,;][^\S\n]*)?[:=]?")
 
 
 def _unlabelled(fields: list[dict], text: str) -> None:
