@@ -606,22 +606,25 @@ _SCAN_ZONE_RE = re.compile(
     r"(?P<zone>\d{1,2})\s*(?P<letter>[C-HJ-NP-X])?(?![A-Za-z\d.,])"
 )
 _L = r"(?<![A-Za-zÄÖÜäöüß])"
+# the marks after an angle, typographic ones too (normalised by _CHAR_MAP only later):
+# '48° 46,6352′ nördl. Breite' (Bavarian plates print the prime)
+_ANGLE_MARKS = "°'\"′″’”´`º˚"
 _SCAN_LABEL_RE = re.compile(
     rf"(?P<lab>{_L}(?i:normal\s*h(?:ö|oe)he|ellips\w*\.?(?:\s*h(?:ö|oe)he)?|h(?:ö|oe)he|height"
     r"|breite?|l(?:ä|ae)nge?|latitude|lat|longitude|lon|lng"
     r"|ostwert|rechtswert|easting|nordwert|hochwert|northing|ost|nord|east|north"
     r"|bezugssystem|koordinatensystem|lagesystem)(?![A-Za-zÄÖÜäöüß]))"
     # a letter right after an angle is its hemisphere ('10" N 32 513 582,51'), not a label
-    r"|(?P<letter>(?<![A-Za-zÄÖÜäöüß.,\d°'\"])(?<![°'\"]\s)[NEO](?=[^\S\n]*[:=]?\s*\d))"
+    rf"|(?P<letter>(?<![A-Za-zÄÖÜäöüß.,\d{_ANGLE_MARKS}])(?<![{_ANGLE_MARKS}]\s)[NEO](?=[^\S\n]*[:=]?\s*\d))"
 )
 # 'nördl. Breite' after a value is a hemisphere, not a label for what follows
 _HEMI_AFTER_ANGLE_RE = re.compile(
-    r"(?<=[°'\"])(?P<sp>[^\S\n]*)(?P<word>n(?:ö|oe)rdl|s(?:ü|ue)dl|(?:ö|oe)stl|westl)"
+    rf"(?<=[{_ANGLE_MARKS}])(?P<sp>[^\S\n]*)(?P<word>n(?:ö|oe)rdl|s(?:ü|ue)dl|(?:ö|oe)stl|westl)"
     r"(?:iche[rn]?)?\.?[^\S\n]*(?:breite|l(?:ä|ae)nge)\b", re.I)
 _HEMI_LETTER = {"n": "N", "s": "S", "ö": "E", "o": "E", "w": "W"}
 # "13°22,3013' L" / "52°31,3561' B": B(reite) / L(änge) after an angle. Taken as north / east:
 # every plate of this project is in Germany.
-_ROLE_AFTER_ANGLE_RE = re.compile(r"(?<=[°'\"])(?P<sp>[^\S\n]*)(?P<role>[BL])(?![A-Za-zÄÖÜäöüß.])")
+_ROLE_AFTER_ANGLE_RE = re.compile(rf"(?<=[{_ANGLE_MARKS}])(?P<sp>[^\S\n]*)(?P<role>[BL])(?![A-Za-zÄÖÜäöüß.])")
 _ROLE_HEMI = {"B": "N", "L": "E"}
 # Japanese / Chinese: north latitude, south latitude, east longitude, west longitude
 _CJK_HEMI = {"北緯": "N", "北纬": "N", "南緯": "S", "南纬": "S",

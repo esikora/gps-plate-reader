@@ -11,7 +11,11 @@ How a transcription becomes checked coordinates (`parse_coords.py`, `extract.py`
    `N (nördl. Breite)` above `49° 27,259'`). A label *after* a value on the same line
    (`32 573 796,61 m E (East)`) takes no value. "nördl. Breite" after a value is a
    hemisphere; a single `B`/`L` after an angle (`13°22,3013' L`) marks latitude/longitude
-   and is taken as north/east (all plates of this project are in Germany).
+   and is taken as north/east (all plates of this project are in Germany). The angle mark
+   before them may be typographic: Bavarian plates print the prime `′` (U+2032), which
+   the model copies (`48° 46,6352′ nördl. Breite`); `’ ´ ″ ”` count as well. Before the
+   fix the prime hid the hemisphere, "Breite" became a label and the geographic value was
+   lost (own photos of Ingolstadt and Köln: UTM only, no cross-check).
 3. **Formats:** DD, DMM (`N48 20.465`), DMS and UTM. Numbers follow the German or English
    convention, decided per number (`705.061,388` vs `394243.0`); digit groups separated by
    spaces are accepted, also a northing with the millions not split off (`6020 051,28`,

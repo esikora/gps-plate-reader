@@ -468,3 +468,15 @@ def test_cut_off_value_is_too_coarse_for_a_plate():
     r = parse_plate_text("Geografisch östliche Länge 11°0\nnördliche Breite 51°0")
     assert r.best is None and "too coarse" in r.coordinates[0].errors[0]
     assert parse_plate_text("N=49° 51' 15\" E=8° 24' 15\"").best is not None   # whole seconds: ok
+
+
+@pytest.mark.parametrize("mark", ["′", "’", "´"])
+def test_typographic_minute_mark_before_hemisphere_words(mark):
+    # Bavarian plate (own photo IMG_0402): the prime ′ before 'nördl. Breite' hid the
+    # hemisphere, 'Breite' became a label and the geographic value was lost
+    r = parse_plate_text(f"Lage:\nGeographisch\n48° 46,6352{mark} nördl. Breite\n11° 23,5294{mark} östl. Länge\n"
+                         "UTM\n32U 675740,7 E\n5405454,8 N\nHöhe:\n376,8 m ü. NHN\n"
+                         "Koordinaten im Bezugssystem ETRS89/WGS84")
+    geo = next(c for c in r.coordinates if c.format == "DMM")
+    assert geo.valid and geo.lat == pytest.approx(48.777253, abs=1e-6) and geo.lon == pytest.approx(11.392157, abs=1e-6)
+    assert r.cross_check == "ok"
