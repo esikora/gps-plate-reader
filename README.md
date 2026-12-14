@@ -209,8 +209,8 @@ Two views, switched at the top or with `m`:
 - Every physical plate at its position, coloured by status (black ring: a station of the
   cache), with a filterable list and CSV/GPX download of what is shown. A plate without
   photos yet is shown at its official position, else at its cache waypoint. "Folder"
-  shows only the plates with a photo in that folder (e.g. your own photos); it is the same
-  choice as in Details.
+  in the top line shows only the plates with a photo in that folder (e.g. your own photos);
+  it is the same choice as in Details.
 - Selecting a plate shows its single readings, the cache station, the official position
   and the GPS positions of its photos; the popup links the position to Apple Maps and
   Google Maps, shows its QR codes and opens its photos in Details or its edit dialog.

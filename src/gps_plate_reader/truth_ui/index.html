@@ -16,6 +16,9 @@
     <button type="button" data-view="details" title="images, readings and ground truth (m)">Details</button>
   </div>
   <label>Reviewer <input id="reviewer" placeholder="your name" autocomplete="off"></label>
+  <label title="only the photos of one folder: data/images/&lt;GC code&gt;/ (downloaded) or a folder of own photos (import-photos); on the map: the plates with a photo in it">Folder
+    <select id="folder"><option value="">all</option></select>
+  </label>
   <span class="details-only">
   <label>Show
     <select id="filter">
@@ -30,9 +33,6 @@
       <option value="match">any visual match</option>
       <option value="unprocessed">not processed yet</option>
     </select>
-  </label>
-  <label title="only the photos of one folder: data/images/<GC code>/ (downloaded) or a folder of own photos (import-photos)">Folder
-    <select id="folder"><option value="">all</option></select>
   </label>
   <details id="tagpick" class="tagpick" title="only the photos with any of the ticked tags (tags are set in the image details)">
     <summary>Tags: <span id="tagpick-label">all</span></summary>
@@ -194,8 +194,6 @@
       <label class="s-single"><input type="checkbox" value="single" checked> single</label>
       <label class="s-conflict"><input type="checkbox" value="conflict" checked> conflict</label>
       <label class="s-none"><input type="checkbox" value="none" checked> no position</label>
-      <label title="only plates with a photo in this folder (the same choice as in Details)">Folder
-        <select id="map-folder"><option value="">all</option></select></label>
       <input id="map-search" type="search" placeholder="name, city, state" autocomplete="off">
       <button type="button" id="map-new-plate" title="a physical plate by hand, e.g. one only recognised by visual matching">+ new physical plate</button>
     </div>

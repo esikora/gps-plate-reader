@@ -1187,7 +1187,7 @@ function setFolder(folder) {
 }
 $("#folder").addEventListener("change", () => {
   setFolder($("#folder").value);
-  if (mapState.loaded) { renderMapFolders(); applyFilter(); renderMapList(); }
+  if (mapState.loaded) { applyFilter(); renderMapList(); }
 });
 $("#tag-options").addEventListener("change", () => {
   store.set("tags", JSON.stringify([...$("#tag-options").querySelectorAll("input:checked")].map((c) => c.value)));
